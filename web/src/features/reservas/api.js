@@ -9,7 +9,7 @@ export { ErrorDeReserva };
 
 const BASE = process.env.REACT_APP_API_URL;
 
-let obtenerToken = async () => null;
+let obtenerToken = null;
 
 /**
  * El login (Fase 1) registra acá cómo conseguir el ID token de Firebase, por ejemplo:
@@ -19,6 +19,7 @@ export function configurarToken(fn) {
   obtenerToken = fn;
 }
 
+
 /** Diferencia entre el reloj del servidor y el del dispositivo, para que el contador no mienta. */
 let desfase = 0;
 export const ahoraServidor = () => Date.now() + desfase;
@@ -26,8 +27,11 @@ export const ahoraServidor = () => Date.now() + desfase;
 function crearHttp() {
   const http = axios.create({ baseURL: `${BASE.replace(/\/$/, '')}/api`, timeout: 15000 });
   http.interceptors.request.use(async (config) => {
-    const token = await obtenerToken();
-    if (token) config.headers.Authorization = `Bearer ${token}`;
+    // Sin token no tiene sentido llamar: el backend contestaría 401 a todo. Cortamos acá con un
+    // error claro hasta que el login (Fase 1) llame a configurarToken.
+    const token = obtenerToken ? await obtenerToken() : null;
+    if (!token) throw new ErrorDeReserva('SIN_SESION', 'Entrá con tu cuenta para ver y reservar turnos.', 401);
+    config.headers.Authorization = `Bearer ${token}`;
     return config;
   });
   http.interceptors.response.use(
@@ -37,6 +41,7 @@ function crearHttp() {
       return res.data;
     },
     (err) => {
+      if (err instanceof ErrorDeReserva) throw err; // ya viene armado (por ejemplo, SIN_SESION)
       const datos = err.response?.data;
       const estado = err.response?.status;
       if (datos?.code) throw new ErrorDeReserva(datos.code, datos.detail, estado);

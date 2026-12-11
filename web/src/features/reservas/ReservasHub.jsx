@@ -21,7 +21,7 @@ export default function ReservasHub() {
   const [hoja, setHoja] = useState({ abierta: false });
   const [aviso, setAviso] = useState(null);
   const [version, setVersion] = useState(0);
-  const { esperas, recargar } = useEsperasEnVivo();
+  const { esperas, error: errorEsperas, recargar } = useEsperasEnVivo();
   const ofertas = (esperas || []).filter((e) => e.status === 'OFFERED');
   const avisadas = useRef(new Set());
 
@@ -117,7 +117,7 @@ export default function ReservasHub() {
               onIrAReservar={() => setPestana('reservar')} />
           )}
           {pestana === 'espera' && (
-            <ListaDeEspera esperas={esperas} recargar={recargar}
+            <ListaDeEspera esperas={esperas} error={errorEsperas} recargar={recargar}
               onAceptada={(r) => setHoja({ abierta: true, reservaInicial: r })}
               onIrAReservar={() => setPestana('reservar')} />
           )}

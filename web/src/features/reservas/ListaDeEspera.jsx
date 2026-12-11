@@ -9,7 +9,13 @@ import Vacio from './Vacio';
 const ACTIVAS = ['WAITING', 'OFFERED'];
 
 /** Tus filas: tu lugar como una pelota en la fila, y la oferta cuando se libera el turno. */
-export default function ListaDeEspera({ esperas, recargar, onAceptada, onIrAReservar }) {
+export default function ListaDeEspera({ esperas, error, recargar, onAceptada, onIrAReservar }) {
+  if (esperas === null && error) {
+    return (
+      <Vacio titulo="No pudimos ver tu fila" texto={error.message}
+        accion="Probar de nuevo" onAccion={recargar} />
+    );
+  }
   if (esperas === null) return <div className="rv-cargando" aria-busy="true">Mirando la fila…</div>;
   const ordenadas = [...esperas].sort((a, b) => (a.status === 'OFFERED' ? -1 : b.status === 'OFFERED' ? 1 : 0));
   const activas = esperas.filter((e) => ACTIVAS.includes(e.status)).length;
