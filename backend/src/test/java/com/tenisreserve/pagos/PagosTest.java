@@ -489,6 +489,62 @@ class PagosTest extends PruebaIntegracion {
                 .param("b", UUID.fromString(reserva)).query(String.class).single()).isEqualTo("LINK_VIEJO");
     }
 
+    // ---------- Exención de seña por puntaje alto ----------
+
+    @Test
+    @DisplayName("Sin seña: con puntaje alto y si el club lo permite se confirma sin pagar; un link viejo se reintegra")
+    void senaEximidaPorPuntajeAlto() throws Exception {
+        String admin = nuevoUid();
+        UUID adminId = usuario(admin);
+        jdbc.sql("UPDATE users SET role = 'CLUB_ADMIN' WHERE id = :u").param("u", adminId).update();
+        jdbc.sql("INSERT INTO club_admins (club_id, user_id) VALUES (:c, :u)").param("c", club).param("u", adminId).update();
+
+        // Mientras el club no lo habilite, nadie se libra de pagar.
+        String bueno = nuevoUid();
+        String reserva = reservar(bueno, 8);
+        pedir(bueno, get("/api/bookings/" + reserva + "/payment")).andExpect(jsonPath("$.canWaiveDeposit", is(false)));
+        pedir(bueno, post("/api/bookings/" + reserva + "/waive-deposit")).andExpect(status().isConflict());
+
+        pedir(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/club-admin/clubs/" + club + "/deposit")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"depositPercent\": 30, \"waiveDepositHighScore\": true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.waiveDepositHighScore", is(true)));
+        // Cambiar solo el porcentaje no apaga la exención.
+        pedir(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/club-admin/clubs/" + club + "/deposit")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"depositPercent\": 40}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.waiveDepositHighScore", is(true)));
+
+        // Puntaje 100: abre un link, pero después elige no pagar seña.
+        UUID viejo = UUID.fromString(link(bueno, "/api/bookings/" + reserva + "/checkout"));
+        pedir(bueno, get("/api/bookings/" + reserva + "/payment")).andExpect(jsonPath("$.canWaiveDeposit", is(true)));
+        pedir(bueno, post("/api/bookings/" + reserva + "/waive-deposit")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingStatus", is("CONFIRMED")))
+                .andExpect(jsonPath("$.depositWaived", is(true)))
+                .andExpect(jsonPath("$.deposit", is(false)))
+                .andExpect(jsonPath("$.onlineAmount", closeTo(0, 0.001)))
+                .andExpect(jsonPath("$.balanceAtClub", closeTo(15000.05, 0.001)))
+                .andExpect(jsonPath("$.canWaiveDeposit", is(false)));
+        assertThat(estadoReserva(reserva)).isEqualTo("CONFIRMED");
+        // Repetirlo no cambia nada.
+        pedir(bueno, post("/api/bookings/" + reserva + "/waive-deposit")).andExpect(status().isOk());
+
+        // Si igual paga el link que había abierto, se le devuelve.
+        avisoFirmado(prueba().cobrar(viejo, "approved", null)).andExpect(status().isOk());
+        assertThat(jdbc.sql("SELECT refund_reason FROM payments WHERE booking_id = :b")
+                .param("b", UUID.fromString(reserva)).query(String.class).single()).isEqualTo("LINK_VIEJO");
+
+        // Puntaje medio (80): paga la seña como todos.
+        String medio = nuevoUid();
+        jdbc.sql("UPDATE users SET attendance_score = 80 WHERE id = :u").param("u", usuario(medio)).update();
+        String otra = reservar(medio, 9);
+        pedir(medio, get("/api/bookings/" + otra + "/payment")).andExpect(jsonPath("$.canWaiveDeposit", is(false)));
+        pedir(medio, post("/api/bookings/" + otra + "/waive-deposit")).andExpect(status().isConflict());
+
+        // Solo quien reservó puede pedirlo.
+        String tercera = reservar(nuevoUid(), 10);
+        pedir(bueno, post("/api/bookings/" + tercera + "/waive-deposit")).andExpect(status().isNotFound());
+        assertThat(estadoReserva(tercera)).isEqualTo("HOLD");
+    }
+
     // ---------- firma ----------
 
     @Test

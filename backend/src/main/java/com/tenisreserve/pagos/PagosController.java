@@ -51,6 +51,12 @@ public class PagosController {
         return pagos.pagarParte(auth.getName(), id, userId);
     }
 
+    /** Reservar sin seña: con puntaje alto y si el club lo permite, confirma sin pagar online. */
+    @PostMapping("/bookings/{id}/waive-deposit")
+    public EstadoDelPago eximirSena(Authentication auth, @PathVariable UUID id) {
+        return pagos.eximirSena(auth.getName(), id);
+    }
+
     /** Quien reservó paga la mitad que falta, aunque el rival todavía no se haya sumado. */
     @PostMapping("/bookings/{id}/cover")
     public Checkout cubrir(Authentication auth, @PathVariable UUID id) {
