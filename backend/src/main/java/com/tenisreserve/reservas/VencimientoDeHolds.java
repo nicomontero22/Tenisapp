@@ -17,10 +17,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tenisreserve.espejo.EspejoEnVivo;
+import com.tenisreserve.pagos.Reintegros;
 
 /**
  * Tarea programada: pasa a EXPIRED los HOLD vencidos y ofrece cada turno liberado al primero de su
- * lista de espera. Con SKIP LOCKED, varias instancias pueden correrla a la vez sin pisarse.
+ * lista de espera; si era un pago dividido y pagó uno solo, se le reintegra. Con SKIP LOCKED, varias instancias pueden correrla a la vez sin pisarse.
  */
 @Component
 public class VencimientoDeHolds {
@@ -32,14 +33,16 @@ public class VencimientoDeHolds {
     private final ListaDeEsperaService lista;
     private final ConsultaDeReservas consulta;
     private final EspejoEnVivo espejo;
+    private final Reintegros reintegros;
 
     public VencimientoDeHolds(JdbcClient jdbc, Clock reloj, ListaDeEsperaService lista, ConsultaDeReservas consulta,
-            EspejoEnVivo espejo) {
+            EspejoEnVivo espejo, Reintegros reintegros) {
         this.jdbc = jdbc;
         this.reloj = reloj;
         this.lista = lista;
         this.consulta = consulta;
         this.espejo = espejo;
+        this.reintegros = reintegros;
     }
 
     private record Vencida(UUID id, UUID courtId, Instant startAt, Instant endAt, BigDecimal price) {
@@ -61,6 +64,8 @@ public class VencimientoDeHolds {
                         instante(rs, "start_at"), instante(rs, "end_at"), rs.getBigDecimal("price")))
                 .list();
         for (Vencida v : vencidas) {
+            // Pago dividido en el que pagó uno solo: se le devuelve lo suyo (Fase 4).
+            reintegros.alLiberarse(v.id(), null, Reintegros.FALTO_EL_OTRO_PAGO);
             lista.alSoltarseOferta(v.id(), "EXPIRED");
             lista.ofrecerTurnoLiberado(v.courtId(), v.startAt(), v.endAt(), v.price());
             Apoyo.alConfirmar(() -> consulta.porId(v.id()).ifPresent(f -> espejo.publicar(f.enVivo())));

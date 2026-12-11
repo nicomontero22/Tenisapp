@@ -1,0 +1,164 @@
+package com.tenisreserve.pagos;
+
+import static com.tenisreserve.pagos.PagosService.utc;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Reintegros. Se piden dentro de la transacción que libera la reserva (o que detecta un pago que no
+ * corresponde) y quedan en cola como REFUND_PENDING, con quién los pidió (vacío = el sistema), cuándo
+ * y por qué. Una tarea los manda a Mercado Pago fuera de esa transacción, con clave de idempotencia
+ * para que un reintento nunca reintegre dos veces.
+ */
+@Component
+public class Reintegros {
+
+    private static final Logger log = LoggerFactory.getLogger(Reintegros.class);
+
+    /** Motivos que quedan registrados en payments.refund_reason. */
+    public static final String CANCELACION_EN_PLAZO = "CANCELACION_EN_PLAZO";
+    public static final String CANCELACION_DEL_HOLD = "CANCELACION_DEL_HOLD";
+    public static final String CANCELADA_POR_EL_CLUB = "CANCELADA_POR_EL_CLUB";
+    public static final String FALTO_EL_OTRO_PAGO = "FALTO_EL_OTRO_PAGO";
+    static final String TURNO_YA_TOMADO = "TURNO_YA_TOMADO";
+    static final String MONTO_DISTINTO = "MONTO_DISTINTO";
+    static final String LINK_VIEJO = "LINK_VIEJO";
+    static final String PAGO_DUPLICADO = "PAGO_DUPLICADO";
+    static final String RESERVA_NO_ACTIVA = "RESERVA_NO_ACTIVA";
+    static final String REINTEGRO_EN_MERCADO_PAGO = "REINTEGRO_EN_MERCADO_PAGO";
+
+    private final JdbcClient jdbc;
+    private final Clock reloj;
+    private final TransactionTemplate tx;
+    private final PasarelaDePagos pasarela;
+    private final int maxIntentos;
+
+    public Reintegros(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, PasarelaDePagos pasarela,
+            @Value("${app.pagos.max-intentos-reintegro:20}") int maxIntentos) {
+        this.jdbc = jdbc;
+        this.reloj = reloj;
+        this.tx = tx;
+        this.pasarela = pasarela;
+        this.maxIntentos = maxIntentos;
+    }
+
+    /**
+     * La reserva se liberó (vencida, cancelada a tiempo, o se confirmó tarde y el turno ya no estaba):
+     * todo lo cobrado por sus partes vuelve a quien pagó. Devuelve cuántos pagos se reintegran.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int alLiberarse(UUID reservaId, UUID pedidoPor, String motivo) {
+        List<UUID> pagos = jdbc.sql("""
+                SELECT p.id FROM payments p JOIN payment_shares s ON s.id = p.share_id
+                WHERE p.booking_id = :b AND p.status = 'APPROVED' AND s.status = 'PAID'
+                FOR UPDATE OF p, s
+                """).param("b", reservaId).query(UUID.class).list();
+        for (UUID pago : pagos) {
+            pedir(pago, pedidoPor, motivo);
+        }
+        jdbc.sql("""
+                UPDATE payment_shares SET status = 'REFUND_PENDING', updated_at = now()
+                WHERE booking_id = :b AND status = 'PAID'
+                """).param("b", reservaId).update();
+        return pagos.size();
+    }
+
+    /** Pone un pago aprobado en la cola de reintegros. No hace nada si ya estaba. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void pedir(UUID pagoId, UUID pedidoPor, String motivo) {
+        int n = jdbc.sql("""
+                UPDATE payments SET status = 'REFUND_PENDING', refund_requested_by = :por,
+                       refund_requested_at = :ahora, refund_reason = :motivo, updated_at = now()
+                WHERE id = :id AND status = 'APPROVED'
+                """).param("por", pedidoPor).param("ahora", utc(reloj.instant())).param("motivo", motivo)
+                .param("id", pagoId).update();
+        if (n > 0) {
+            log.info("Reintegro pedido: pago {} motivo {}", pagoId, motivo);
+        }
+    }
+
+    private record Pendiente(UUID id, String mpPaymentId, BigDecimal amount, UUID shareId, UUID bookingId) {
+    }
+
+    /** Manda a Mercado Pago los reintegros en cola. Devuelve cuántos quedaron hechos. */
+    @Scheduled(fixedDelayString = "${app.pagos.enviar-reintegros-cada:15s}",
+            initialDelayString = "${app.pagos.enviar-reintegros-cada:15s}")
+    public int enviarPendientes() {
+        List<UUID> ids = jdbc.sql("""
+                SELECT id FROM payments WHERE status = 'REFUND_PENDING' AND refund_attempts < :max
+                ORDER BY refund_requested_at LIMIT 20
+                """).param("max", maxIntentos).query(UUID.class).list();
+        int hechos = 0;
+        for (UUID id : ids) {
+            Boolean ok = tx.execute(estado -> enviar(id));
+            if (Boolean.TRUE.equals(ok)) {
+                hechos++;
+            }
+        }
+        return hechos;
+    }
+
+    private boolean enviar(UUID id) {
+        Optional<Pendiente> p = jdbc.sql("""
+                SELECT id, mp_payment_id, amount, share_id, booking_id FROM payments
+                WHERE id = :id AND status = 'REFUND_PENDING' FOR UPDATE SKIP LOCKED
+                """).param("id", id).query(Pendiente.class).optional();
+        if (p.isEmpty()) {
+            return false;
+        }
+        String reintegroId;
+        try {
+            reintegroId = pasarela.reintegrar(p.get().mpPaymentId(), p.get().amount(), "reintegro-" + id);
+        } catch (RuntimeException e) {
+            log.warn("No se pudo reintegrar el pago {}: {}", id, e.getClass().getSimpleName());
+            jdbc.sql("UPDATE payments SET refund_attempts = refund_attempts + 1, updated_at = now() WHERE id = :id")
+                    .param("id", id).update();
+            return false;
+        }
+        marcarReintegrado(p.get().id(), reintegroId);
+        return true;
+    }
+
+    /** El reintegro ya está hecho en Mercado Pago (lo hicimos nosotros o alguien desde su panel). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void marcarReintegrado(UUID pagoId, String reintegroId) {
+        record Pago(UUID shareId, UUID bookingId, String refundReason) {
+        }
+        Pago pago = jdbc.sql("SELECT share_id, booking_id, refund_reason FROM payments WHERE id = :id")
+                .param("id", pagoId).query(Pago.class).single();
+        jdbc.sql("""
+                UPDATE payments SET status = 'REFUNDED', refunded_at = :ahora, mp_refund_id = :rid,
+                       refund_requested_at = COALESCE(refund_requested_at, :ahora),
+                       refund_reason = COALESCE(refund_reason, :motivo), updated_at = now()
+                WHERE id = :id
+                """).param("ahora", utc(reloj.instant())).param("rid", reintegroId)
+                .param("motivo", REINTEGRO_EN_MERCADO_PAGO).param("id", pagoId).update();
+        if (pago.shareId() != null) {
+            int partes = jdbc.sql("""
+                    UPDATE payment_shares SET status = 'REFUNDED', updated_at = now()
+                    WHERE id = :s AND status = 'REFUND_PENDING'
+                    """).param("s", pago.shareId()).update();
+            if (partes > 0) {
+                jdbc.sql("""
+                        UPDATE booking_players SET payment_status = 'REFUNDED'
+                        WHERE booking_id = :b AND user_id = (SELECT holder_user_id FROM payment_shares WHERE id = :s)
+                        """).param("b", pago.bookingId()).param("s", pago.shareId()).update();
+            }
+        }
+        log.info("Reintegro hecho: pago {}", pagoId);
+    }
+}
