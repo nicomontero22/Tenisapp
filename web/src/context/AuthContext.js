@@ -17,6 +17,7 @@ export const useAuth = () => {
 };
 
 const CLAVE_PRUEBA = 'tenis_sesion_prueba';
+const CLAVE_BORRAR_AL_VOLVER = 'tenis_borrar_al_volver';
 const ROLES = { PLAYER: 'player', CLUB_ADMIN: 'club_admin' };
 
 const extrasDe = (uid) => JSON.parse(localStorage.getItem(`tenis_extras_${uid}`) || '{}');
@@ -63,6 +64,8 @@ export const AuthProvider = ({ children }) => {
   const cuentaRef = useRef(null); // cuenta de Google (o simulada) activa
   const fb = useRef(null);
   const terminosRef = useRef(null);
+  // Si el navegador bloqueó el popup al borrar la cuenta, se reconfirma por redirección y al volver se termina.
+  const [borradoAlVolver, setBorradoAlVolver] = useState(false);
 
   // De dónde sale el perfil: el backend real, o uno guardado en el navegador.
   const perfiles = useMemo(
@@ -95,7 +98,14 @@ export const AuthProvider = ({ children }) => {
         configurarSesion({ token, appCheck: f.tokenAppCheck });
         if (f.escucharDoc) registrarFuenteEnVivo(f.escucharDoc);
         // Si el navegador bloqueó la ventana y se entró por redirección, acá vuelve el resultado.
-        f.m.getRedirectResult(f.auth).catch((e) => vivo && setError(mensajeDeError(e)));
+        f.m.getRedirectResult(f.auth)
+          .then((r) => {
+            if (r?.operationType === 'reauthenticate' && sessionStorage.getItem(CLAVE_BORRAR_AL_VOLVER) && vivo) {
+              setBorradoAlVolver(true);
+            }
+          })
+          .catch((e) => vivo && setError(mensajeDeError(e)))
+          .finally(() => sessionStorage.removeItem(CLAVE_BORRAR_AL_VOLVER));
         cortar = f.m.onAuthStateChanged(f.auth, async (cuenta) => {
           try {
             if (cuenta) await cargarPerfil(cuenta);
@@ -207,24 +217,45 @@ export const AuthProvider = ({ children }) => {
    * Fase 8: borrar mi cuenta. El backend pide un login de hace menos de 5 minutos, así que con Firebase
    * primero se vuelve a confirmar la cuenta de Google y se pide un token nuevo.
    */
+  const terminarBorrado = useCallback(async () => {
+    await perfiles.borrarCuenta();
+    const uid = cuentaRef.current?.uid;
+    if (uid) localStorage.removeItem(`tenis_extras_${uid}`);
+    terminosRef.current = null;
+    await logout();
+  }, [perfiles, logout]);
+
   const borrarCuenta = useCallback(async () => {
     try {
       if (firebaseConfigurado) {
         const f = fb.current || (await iniciarFirebase());
-        await f.m.reauthenticateWithPopup(f.auth.currentUser, f.proveedor);
+        try {
+          await f.m.reauthenticateWithPopup(f.auth.currentUser, f.proveedor);
+        } catch (e) {
+          if (e?.code !== 'auth/popup-blocked') throw e;
+          // Sin popup: se reconfirma por redirección y el borrado se termina al volver a la app.
+          sessionStorage.setItem(CLAVE_BORRAR_AL_VOLVER, '1');
+          await f.m.reauthenticateWithRedirect(f.auth.currentUser, f.proveedor);
+          return { success: false, error: null };
+        }
         await f.auth.currentUser.getIdToken(true);
       }
-      await perfiles.borrarCuenta();
-      const uid = cuentaRef.current?.uid;
-      if (uid) localStorage.removeItem(`tenis_extras_${uid}`);
-      terminosRef.current = null;
-      await logout();
+      await terminarBorrado();
       return { success: true };
     } catch (e) {
       const msj = e?.code?.startsWith?.('auth/') ? mensajeDeError(e) : e?.message;
       return { success: false, error: msj === null ? null : msj || 'No pudimos borrar tu cuenta. Probá de nuevo.' };
     }
-  }, [perfiles, logout]);
+  }, [terminarBorrado]);
+
+  // Vuelta de la redirección: con la sesión ya cargada, token nuevo y se borra.
+  useEffect(() => {
+    if (!borradoAlVolver || !user || !fb.current) return;
+    setBorradoAlVolver(false);
+    fb.current.auth.currentUser.getIdToken(true)
+      .then(terminarBorrado)
+      .catch((e) => setError(e?.message || 'No pudimos borrar tu cuenta. Probá de nuevo.'));
+  }, [borradoAlVolver, user, terminarBorrado]);
 
   const value = {
     user,
