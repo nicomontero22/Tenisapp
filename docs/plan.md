@@ -109,6 +109,7 @@ Hecho cuando: dos usuarios que piden el mismo turno al mismo tiempo dan una rese
 - [ ] Pantallas de resultado: aprobado, pendiente, rechazado
 - [x] Reintegro al cancelar dentro del plazo
 - [x] Seña por club: cada club define el porcentaje que se cobra online, el resto se paga en el club y la seña no se reintegra si cancela el jugador (puntaje bajo: paga el turno completo)
+- [x] Con puntaje alto, si el club lo habilita, se reserva sin seña: confirma sin pagar online y paga todo en el club
 
 - [ ] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
 - [x] Cada jugador recibe su propio link de Checkout Pro por su parte; para dividir, el HOLD dura 30 minutos en vez de 10

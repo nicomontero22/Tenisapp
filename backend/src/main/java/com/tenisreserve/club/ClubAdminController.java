@@ -34,7 +34,7 @@ public class ClubAdminController {
     @GetMapping("/clubs")
     public List<ClubResumen> misClubes(Authentication auth) {
         return jdbc.sql("""
-                SELECT c.id, c.name, c.deposit_percent FROM clubs c
+                SELECT c.id, c.name, c.deposit_percent, c.waive_deposit_high_score FROM clubs c
                 JOIN club_admins ca ON ca.club_id = c.id
                 JOIN users u ON u.id = ca.user_id
                 WHERE u.firebase_uid = :uid AND u.deleted_at IS NULL
@@ -45,11 +45,14 @@ public class ClubAdminController {
                 .list();
     }
 
-    public record ClubResumen(UUID id, String name, int depositPercent) {
+    public record ClubResumen(UUID id, String name, int depositPercent, boolean waiveDepositHighScore) {
     }
 
-    /** Porcentaje del turno que se cobra online como seña (100 = el turno completo). */
-    public record PedidoDeSena(@NotNull @Min(1) @Max(100) Integer depositPercent) {
+    /**
+     * Porcentaje del turno que se cobra online como seña (100 = el turno completo) y, opcional, si
+     * se exime de la seña a quien tiene puntaje de asistencia alto (vacío = no cambia).
+     */
+    public record PedidoDeSena(@NotNull @Min(1) @Max(100) Integer depositPercent, Boolean waiveDepositHighScore) {
     }
 
     /**
@@ -59,15 +62,17 @@ public class ClubAdminController {
     @PutMapping("/clubs/{id}/deposit")
     public ClubResumen definirSena(Authentication auth, @PathVariable UUID id, @Valid @RequestBody PedidoDeSena pedido) {
         int n = jdbc.sql("""
-                UPDATE clubs c SET deposit_percent = :p, updated_at = now()
+                UPDATE clubs c SET deposit_percent = :p,
+                    waive_deposit_high_score = COALESCE(CAST(:eximir AS boolean), waive_deposit_high_score), updated_at = now()
                 WHERE c.id = :id AND EXISTS (
                     SELECT 1 FROM club_admins ca JOIN users u ON u.id = ca.user_id
                     WHERE ca.club_id = c.id AND u.firebase_uid = :uid AND u.deleted_at IS NULL)
-                """).param("p", pedido.depositPercent()).param("id", id).param("uid", auth.getName()).update();
+                """).param("p", pedido.depositPercent())
+                .param("eximir", pedido.waiveDepositHighScore()).param("id", id).param("uid", auth.getName()).update();
         if (n == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return jdbc.sql("SELECT id, name, deposit_percent FROM clubs WHERE id = :id").param("id", id)
+        return jdbc.sql("SELECT id, name, deposit_percent, waive_deposit_high_score FROM clubs WHERE id = :id").param("id", id)
                 .query(ClubResumen.class).single();
     }
 }
