@@ -83,6 +83,7 @@ app:
     moneda: ARS
     duracion-hold-dividido: 30m
     enviar-reintegros-cada: 15s
-    max-intentos-reintegro: 20
+    # Si Mercado Pago falla, se reintenta cada vez más espaciado (hasta esto) y nunca se abandona.
+    espera-maxima-entre-reintentos: 1h
   # A dónde vuelve el jugador después de Checkout Pro.
   web-url: ${FRONT_URL:http://localhost:3000}

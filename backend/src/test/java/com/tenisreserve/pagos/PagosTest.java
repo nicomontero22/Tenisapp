@@ -291,6 +291,31 @@ class PagosTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.refunds[0].status", is("REFUNDED")));
     }
 
+    @Test
+    @DisplayName("Si Mercado Pago falla, el reintegro se reintenta espaciado y nunca se abandona")
+    void reintegroSeReintentaSinLimite() throws Exception {
+        String uid = nuevoUid();
+        String reserva = reservar(uid, 13);
+        pagarEnCheckout(uid, link(uid, "/api/bookings/" + reserva + "/checkout"), "approved");
+        prueba().caerReintegros(true);
+        try {
+            pedir(uid, post("/api/bookings/" + reserva + "/cancel")).andExpect(status().isOk());
+            reintegros.enviarPendientes();
+            assertThat(pagos(reserva, "REFUND_PENDING")).isEqualTo(1);
+            assertThat(jdbc.sql("SELECT refund_next_attempt_at > now() FROM payments WHERE booking_id = :b")
+                    .param("b", UUID.fromString(reserva)).query(Boolean.class).single()).isTrue();
+            // Muchísimos intentos fallidos después, sigue en la cola.
+            jdbc.sql("UPDATE payments SET refund_attempts = 50, refund_next_attempt_at = now() - interval '1 second' WHERE booking_id = :b")
+                    .param("b", UUID.fromString(reserva)).update();
+        } finally {
+            prueba().caerReintegros(false);
+        }
+        reintegros.enviarPendientes();
+        assertThat(pagos(reserva, "REFUNDED")).isEqualTo(1);
+        assertThat(reintegros.espera(50)).isEqualTo(Duration.ofHours(1));
+        assertThat(reintegros.espera(1)).isEqualTo(Duration.ofMinutes(1));
+    }
+
     // ---------- Pagá tu mitad ----------
 
     @Test

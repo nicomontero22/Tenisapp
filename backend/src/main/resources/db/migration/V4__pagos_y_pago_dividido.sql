@@ -50,11 +50,13 @@ ALTER TABLE payments
     ADD COLUMN refund_reason       varchar(40),
     ADD COLUMN mp_refund_id        varchar(64),
     ADD COLUMN refund_attempts     integer     NOT NULL DEFAULT 0,
+    -- Si Mercado Pago falla, se reintenta más espaciado pero nunca se abandona: la plata se debe.
+    ADD COLUMN refund_next_attempt_at timestamptz,
     ADD COLUMN updated_at          timestamptz NOT NULL DEFAULT now(),
     -- Todo reintegro queda registrado con cuándo y por qué (refund_requested_by vacío = lo pidió el sistema).
     ADD CONSTRAINT payments_refund_registrado
         CHECK (status NOT IN ('REFUND_PENDING', 'REFUNDED') OR (refund_requested_at IS NOT NULL AND refund_reason IS NOT NULL));
-CREATE INDEX payments_refund_queue_idx ON payments (refund_requested_at) WHERE status = 'REFUND_PENDING';
+CREATE INDEX payments_refund_queue_idx ON payments (refund_next_attempt_at, refund_requested_at) WHERE status = 'REFUND_PENDING';
 
 -- Invitación al rival para "Pagá tu mitad". Código aleatorio, se usa una sola vez.
 ALTER TABLE bookings
