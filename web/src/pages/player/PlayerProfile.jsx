@@ -106,9 +106,13 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
         setIsEditing(true);
     };
 
+    const [errorEdicion, setErrorEdicion] = useState(null);
+
     const saveEdit = async () => {
-        await updateProfile(editData);
-        setIsEditing(false);
+        setErrorEdicion(null);
+        const r = await updateProfile(editData);
+        if (r?.success) setIsEditing(false);
+        else setErrorEdicion(r?.error || 'No se pudo guardar. Probá de nuevo.');
     };
 
     const handleAvatarChange = () => {
@@ -418,6 +422,7 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
                             </div>
                         </div>
 
+                        {errorEdicion && <p className="edit-error" role="alert" style={{ color: '#c2412d', margin: '0 20px 12px' }}>{errorEdicion}</p>}
                         <div className="edit-modal-footer">
                             <button className="btn-cancel-edit" onClick={() => setIsEditing(false)}>
                                 Cancelar
