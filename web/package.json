@@ -48,5 +48,8 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "react-scripts": "5.0.1"
+  },
+  "overrides": {
+    "websocket-driver": "^0.8.3"
   }
 }
