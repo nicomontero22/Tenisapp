@@ -13,6 +13,7 @@ import BottomNavBar from '../../components/player/BottomNavBar';
 import ReservasHub from '../../features/reservas/ReservasHub';
 import { useAuth } from '../../context/AuthContext';
 import './HomePage.css';
+import RankingHub from '../../features/ranking/RankingHub';
 
 const HomePage = () => {
     const { user, logout } = useAuth();
@@ -224,6 +225,8 @@ const HomePage = () => {
                 return renderSearchPlaceholder();
             case 'bookings':
                 return renderBookingsPlaceholder();
+            case 'ranking':
+                return <RankingHub />;
             case 'tournaments':
                 return renderTournamentsPlaceholder();
             case 'profile':

@@ -1,0 +1,107 @@
+/* Fase 7 · Partidos y ranking. Usa la paleta y los componentes de reservas.css (rv-*). */
+
+.rk-raiz .rv-encabezado__arte path.rk-encabezado__curva { stroke: var(--rv-optico); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+
+.rk-partidos, .rk-elo, .rk-ranking { display: grid; gap: 26px; }
+.rk-titulo { font-family: var(--rv-display); font-size: 20px; font-weight: 800; margin: 0 4px 12px; letter-spacing: -0.01em; }
+.rk-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.rk-lista--apretada { gap: 10px; }
+@media (min-width: 760px) { .rk-lista:not(.rk-lista--apretada) { grid-template-columns: 1fr 1fr; } }
+
+/* Te toca confirmar */
+.rk-confirmar {
+  display: grid; gap: 8px; padding: 18px; border-radius: 22px; background: var(--rv-papel); box-shadow: var(--rv-neo);
+  border-left: 6px solid var(--rv-optico);
+}
+.rk-confirmar p { margin: 0; }
+.rk-confirmar__quien { color: var(--rv-tinta-2); font-size: 14px; }
+.rk-confirmar__quien strong { color: var(--rv-tinta); }
+.rk-confirmar__resultado { font-family: var(--rv-display); font-size: 20px; font-weight: 700; }
+
+/* Reserva jugada sin resultado */
+.rk-jugado {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center;
+  padding: 14px 16px; border-radius: 20px; background: var(--rv-papel); box-shadow: var(--rv-neo);
+}
+.rk-jugado__fecha {
+  display: grid; justify-items: center; padding: 8px 0; border-radius: 14px; color: #fff;
+  background: linear-gradient(160deg, var(--rv-ladrillo-2), var(--rv-ladrillo));
+}
+.rk-jugado__fecha strong { font-family: var(--rv-display); font-size: 26px; line-height: 1; }
+.rk-jugado__fecha span { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; }
+.rk-jugado__que { display: grid; gap: 2px; font-size: 13px; color: var(--rv-tinta-2); }
+.rk-jugado__que strong { font-size: 15px; color: var(--rv-tinta); }
+.rk-jugado__plazo { color: var(--rv-ladrillo); font-weight: 700; }
+@media (max-width: 420px) {
+  .rk-jugado { grid-template-columns: 56px 1fr; }
+  .rk-jugado .rv-boton { grid-column: 1 / -1; }
+}
+
+/* Historial */
+.rk-fila {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center;
+  padding: 12px 14px; border-radius: 16px; box-shadow: var(--rv-neo-chico); font-size: 13px;
+}
+.rk-fila__que { display: grid; gap: 2px; color: var(--rv-tinta-2); min-width: 0; }
+.rk-fila__que strong { color: var(--rv-tinta); font-size: 15px; }
+.rk-fila__estado { display: grid; justify-items: end; gap: 4px; }
+.rk-marcador { display: grid; justify-items: center; gap: 2px; min-width: 56px; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--rv-tinta-2); }
+.rk-marcador b {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-family: var(--rv-display); font-size: 16px;
+}
+.rk-marcador--gano b { background: var(--rv-optico); color: #10261f; }
+.rk-marcador--perdio b { background: rgba(16, 38, 31, 0.08); color: var(--rv-tinta-2); }
+.rk-cambio { font-family: var(--rv-display); font-weight: 800; font-variant-numeric: tabular-nums; }
+.rk-cambio--sube { color: var(--rv-ok); }
+.rk-cambio--baja { color: var(--rv-peligro); }
+
+/* Formulario */
+.rk-form { text-align: left; }
+.rk-resultado { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: 6px 0 4px; }
+.rk-resultado__opcion {
+  padding: 16px; border-radius: 18px; font-family: var(--rv-display); font-size: 20px; font-weight: 800;
+  box-shadow: var(--rv-neo-chico); background: var(--rv-papel);
+}
+.rk-resultado__opcion.is-activa { box-shadow: var(--rv-neo-hundido); color: var(--rv-peligro); }
+.rk-resultado__opcion--gano.is-activa { background: var(--rv-optico); color: #10261f; box-shadow: none; }
+.rk-campo { display: grid; gap: 6px; width: 100%; font-size: 14px; font-weight: 600; }
+.rk-campo input {
+  font: inherit; font-weight: 500; padding: 12px 14px; border-radius: 14px; border: 0; color: var(--rv-tinta);
+  background: var(--rv-papel); box-shadow: var(--rv-neo-hundido);
+}
+.rk-campo small { font-weight: 500; color: var(--rv-tenue); }
+
+/* Mi ELO */
+.rk-elo__tarjeta {
+  display: grid; justify-items: center; text-align: center; padding: 22px 18px 14px; border-radius: 26px;
+  background: var(--rv-papel); box-shadow: var(--rv-neo);
+}
+.rk-elo__numero { margin: 0; font-family: var(--rv-display); font-size: 72px; font-weight: 800; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rk-elo__bajada { margin: 8px 0 6px; color: var(--rv-tinta-2); font-size: 14px; }
+.rk-curva { width: 100%; max-width: 520px; height: auto; margin-top: 8px; overflow: visible; }
+.rk-curva__area { fill: rgba(216, 243, 74, 0.18); }
+.rk-curva__linea { fill: none; stroke: var(--rv-tinta); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rk-curva__punto { fill: var(--rv-optico); stroke: var(--rv-tinta); stroke-width: 2; }
+.rk-mov {
+  display: grid; grid-template-columns: 1fr auto 52px; gap: 12px; align-items: center;
+  padding: 10px 14px; border-radius: 14px; box-shadow: var(--rv-neo-chico); font-size: 14px; color: var(--rv-tinta-2);
+}
+.rk-mov__elo { font-variant-numeric: tabular-nums; }
+.rk-mov__elo strong { color: var(--rv-tinta); }
+.rk-mov .rk-cambio { text-align: right; }
+
+/* Ranking del club */
+.rk-tabla { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rk-puesto {
+  display: grid; grid-template-columns: 40px 1fr auto 64px; gap: 12px; align-items: center;
+  padding: 12px 16px; border-radius: 16px; box-shadow: var(--rv-neo-chico); font-size: 14px;
+}
+.rk-puesto__pos { font-family: var(--rv-display); font-weight: 800; font-size: 18px; color: var(--rv-tenue); text-align: center; }
+.rk-puesto__nombre { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-puesto__partidos { color: var(--rv-tenue); font-size: 12px; }
+.rk-puesto__elo { font-family: var(--rv-display); font-weight: 800; font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+.rk-puesto--podio { box-shadow: var(--rv-neo); }
+.rk-puesto--podio .rk-puesto__pos { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #10261f; }
+.rk-puesto--1 .rk-puesto__pos { background: var(--rv-optico); }
+.rk-puesto--2 .rk-puesto__pos { background: #d9dcd2; }
+.rk-puesto--3 .rk-puesto__pos { background: var(--rv-ladrillo-2); color: #fff; }

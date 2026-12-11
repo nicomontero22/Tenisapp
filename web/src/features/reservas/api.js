@@ -62,6 +62,9 @@ const cliente = BASE ? crearHttp() : crearDemo();
 
 export const modoDemo = !BASE;
 
+/** El mismo cliente con token, para otras pantallas (ranking). En modo demo cada una trae el suyo. */
+export const clienteApi = BASE ? cliente : null;
+
 export const api = {
   clubes: () => cliente.get('/clubs'),
   canchas: (clubId) => cliente.get(`/clubs/${clubId}/courts`),
