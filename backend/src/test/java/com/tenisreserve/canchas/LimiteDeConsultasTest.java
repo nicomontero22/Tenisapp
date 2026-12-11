@@ -102,4 +102,35 @@ class LimiteDeConsultasTest extends PruebaIntegracion {
             mvc.perform(desde(ip, "/api/me").header("Authorization", token)).andExpect(status().isOk());
         }
     }
+
+    @Test
+    @DisplayName("Detrás de un proxy, cada cliente tiene su propio límite y no se puede saltear inventando la IP")
+    void detrasDeUnProxy() throws Exception {
+        String token = "Bearer " + TokensDePrueba.token("uid-" + UUID.randomUUID());
+        String proxy = "169.254.10.10";
+        String cliente = "200." + (UUID.randomUUID().hashCode() & 0xff) + ".1.1";
+        for (int intento = 0; intento < 2; intento++) {
+            int ok = 0;
+            boolean frenado = false;
+            for (int i = 0; i <= limite + 1 && !frenado; i++) {
+                // El cliente inventa una IP distinta cada vez; el proxy agrega la real al final.
+                String inventada = "1.1.1." + (i % 250);
+                int estado = mvc.perform(desde(proxy, "/api/clubs").header("Authorization", token)
+                        .header("X-Forwarded-For", inventada + ", " + cliente)).andReturn().getResponse().getStatus();
+                if (estado == 429) {
+                    frenado = true;
+                } else {
+                    ok++;
+                }
+            }
+            if (frenado && ok == limite) {
+                // Otro cliente detrás del mismo proxy sigue entrando.
+                mvc.perform(desde(proxy, "/api/clubs").header("Authorization", token)
+                        .header("X-Forwarded-For", "201.2.2." + (UUID.randomUUID().hashCode() & 0xff)))
+                        .andExpect(status().isOk());
+                return;
+            }
+        }
+        throw new AssertionError("El límite por cliente detrás del proxy no se aplicó");
+    }
 }

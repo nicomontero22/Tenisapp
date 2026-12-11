@@ -17,4 +17,19 @@ class EspejoEnLog implements EspejoEnVivo {
     public void publicar(EsperaEnVivo espera) {
         log.debug("Espejo apagado: lista de espera {} en {}", espera.id(), espera.status());
     }
+
+    @Override
+    public void publicar(AvisoEnVivo aviso) {
+        log.debug("Espejo apagado: aviso {} ({})", aviso.id(), aviso.kind());
+    }
+
+    @Override
+    public void publicar(DispositivoEnVivo dispositivo) {
+        log.debug("Espejo apagado: dispositivo {}", dispositivo.tokenHash());
+    }
+
+    @Override
+    public void borrarDispositivo(String ownerUid, String tokenHash) {
+        log.debug("Espejo apagado: se borra el dispositivo {}", tokenHash);
+    }
 }
