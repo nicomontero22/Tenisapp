@@ -68,5 +68,22 @@ app:
     espejo:
       habilitado: ${FIREBASE_ESPEJO_HABILITADO:false}
   mercadopago:
+    # Sin access token se usa la pasarela de prueba (checkout simulado, no se cobra nada).
     access-token: ${MP_ACCESS_TOKEN:}
     webhook-secret: ${MP_WEBHOOK_SECRET:}
+    # URL pública de POST /api/webhooks/mercadopago (obligatoria con access token).
+    notification-url: ${MP_NOTIFICATION_URL:}
+    base-url: https://api.mercadopago.com
+    # En producción: false, así el arranque falla si falta el token en vez de quedar en modo de prueba.
+    modo-prueba-permitido: ${MP_MODO_PRUEBA_PERMITIDO:true}
+    # Avisos con la firma más vieja que esto se rechazan.
+    antiguedad-maxima-aviso: 10m
+  # Fase 4: pagos y "Pagá tu mitad".
+  pagos:
+    moneda: ARS
+    duracion-hold-dividido: 30m
+    enviar-reintegros-cada: 15s
+    # Si Mercado Pago falla, se reintenta cada vez más espaciado (hasta esto) y nunca se abandona.
+    espera-maxima-entre-reintentos: 1h
+  # A dónde vuelve el jugador después de Checkout Pro.
+  web-url: ${FRONT_URL:http://localhost:3000}
