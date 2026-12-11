@@ -11,6 +11,7 @@ import TournamentsScreen from './TournamentsScreen';
 import NotificationsPanel, { NotificationBell } from './NotificationsPanel';
 import BottomNavBar from '../../components/player/BottomNavBar';
 import ReservasHub from '../../features/reservas/ReservasHub';
+import { rutaDePago } from '../../features/pagos/navegacion';
 import { useAuth } from '../../context/AuthContext';
 import './HomePage.css';
 
@@ -18,7 +19,8 @@ const HomePage = () => {
     const { user, logout } = useAuth();
     const [selectedClub, setSelectedClub] = useState(null);
     const [currentView, setCurrentView] = useState('home');
-    const [activeTab, setActiveTab] = useState('home');
+    // Al volver de Mercado Pago o abrir una invitación, se abre directo en Reservas.
+    const [activeTab, setActiveTab] = useState(() => (rutaDePago() ? 'reservas' : 'home'));
     const [quickBookClub, setQuickBookClub] = useState(null);
     const [showNotifications, setShowNotifications] = useState(false);
     const [notifCount] = useState(4); // mock unread count

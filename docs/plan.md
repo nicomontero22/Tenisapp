@@ -106,15 +106,15 @@ Hecho cuando: dos usuarios que piden el mismo turno al mismo tiempo dan una rese
 - [x] Crear la preferencia de Checkout Pro desde un HOLD
 - [x] Webhook en Spring que valida la firma, consulta el pago y es idempotente
 - [x] Pago aprobado pasa la reserva a CONFIRMED; rechazado o vencido la libera (un rechazado deja reintentar hasta que vence el HOLD)
-- [ ] Pantallas de resultado: aprobado, pendiente, rechazado
+- [x] Pantallas de resultado: aprobado, pendiente, rechazado
 - [x] Reintegro al cancelar dentro del plazo
 - [x] Seña por club: cada club define el porcentaje que se cobra online, el resto se paga en el club y la seña no se reintegra si cancela el jugador (puntaje bajo: paga el turno completo)
 - [x] Con puntaje alto, si el club lo habilita, se reserva sin seña: confirma sin pagar online y paga todo en el club
 
-- [ ] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
+- [x] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
 - [x] Cada jugador recibe su propio link de Checkout Pro por su parte; para dividir, el HOLD dura 30 minutos en vez de 10
 - [x] La reserva se confirma cuando entran los dos pagos; si uno no paga a tiempo, se reintegra al que pagó y se libera el turno
-- [ ] Quien reservó puede pagar la mitad que falta para no perder el turno
+- [x] Quien reservó puede pagar la mitad que falta para no perder el turno
 
 Hecho cuando: en sandbox, un pago aprobado confirma la reserva en vivo, un webhook repetido no duplica nada, y una reserva dividida se confirma solo con los dos pagos o se reintegra sola si falta uno.
 
