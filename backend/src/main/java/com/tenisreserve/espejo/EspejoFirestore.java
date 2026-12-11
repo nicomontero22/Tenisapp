@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,19 +14,24 @@ import com.google.cloud.firestore.Firestore;
 import com.google.cloud.firestore.SetOptions;
 
 /**
- * Escribe los documentos con el Admin SDK, en un hilo virtual aparte para no demorar el pedido.
+ * Escribe los documentos con el cliente de Firestore, en hilos virtuales aparte para no demorar el pedido.
  * Los clientes nunca escriben estas colecciones (ver firebase/firestore.rules).
  */
 class EspejoFirestore implements EspejoEnVivo {
 
     private static final Logger log = LoggerFactory.getLogger(EspejoFirestore.class);
 
-    private final Firestore firestore;
-    private final ExecutorService hilos;
+    /** Carriles de escritura: un mismo documento siempre va por el mismo, en orden. */
+    private static final int CARRILES = 16;
 
-    EspejoFirestore(Firestore firestore, ExecutorService hilos) {
+    private final Firestore firestore;
+    private final ExecutorService[] carriles = new ExecutorService[CARRILES];
+
+    EspejoFirestore(Firestore firestore) {
         this.firestore = firestore;
-        this.hilos = hilos;
+        for (int i = 0; i < CARRILES; i++) {
+            carriles[i] = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("espejo-" + i).factory());
+        }
     }
 
     @Override
@@ -54,7 +60,9 @@ class EspejoFirestore implements EspejoEnVivo {
 
     private void escribir(String coleccion, String id, Map<String, Object> doc) {
         doc.put("updatedAt", Timestamp.now());
-        hilos.submit(() -> {
+        // Cada documento se escribe siempre en el mismo carril: una actualización vieja no puede
+        // terminar después de una nueva y dejar el espejo atrasado.
+        carriles[Math.floorMod((coleccion + id).hashCode(), CARRILES)].submit(() -> {
             try {
                 firestore.collection(coleccion).document(id).set(doc, SetOptions.merge()).get();
             } catch (InterruptedException ie) {

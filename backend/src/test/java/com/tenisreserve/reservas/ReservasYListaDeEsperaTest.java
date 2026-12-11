@@ -388,6 +388,32 @@ class ReservasYListaDeEsperaTest extends PruebaIntegracion {
     }
 
     @Test
+    @DisplayName("La oferta respeta la duración pedida: quien esperaba 60 minutos no recibe un turno de 90")
+    void ofertaRespetaLaDuracion() throws Exception {
+        // A la misma hora la cancha ofrece turnos de 60 y de 90 minutos.
+        jdbc.sql("""
+                INSERT INTO price_rules (court_id, day_of_week, start_time, end_time, duration_minutes, price)
+                VALUES (:c, :d, '08:00', '09:30', 90, 21000.00)
+                """).param("c", cancha).param("d", fecha.getDayOfWeek().getValue()).update();
+        String a = nuevoUid();
+        String b = nuevoUid();
+        String c = nuevoUid();
+        String de90 = id(mvc.perform(post("/api/bookings").header("Authorization", "Bearer " + TokensDePrueba.token(a))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"courtId\": \"%s\", \"startAt\": \"%s\", \"durationMinutes\": 90}".formatted(cancha, turno(8))))
+                .andExpect(status().isCreated()));
+        anotarse(b, turno(8)).andExpect(status().isCreated()); // pide 60 minutos
+        mvc.perform(post("/api/courts/" + cancha + "/waitlist").header("Authorization", "Bearer " + TokensDePrueba.token(c))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"startAt\": \"%s\", \"durationMinutes\": 90}".formatted(turno(8))))
+                .andExpect(status().isCreated());
+
+        pedir(a, post("/api/bookings/" + de90 + "/cancel")).andExpect(status().isOk());
+        pedir(b, get("/api/waitlist/mine")).andExpect(jsonPath("$[0].status", is("WAITING")));
+        pedir(c, get("/api/waitlist/mine")).andExpect(jsonPath("$[0].status", is("OFFERED")));
+    }
+
+    @Test
     @DisplayName("Cancelar libera el turno y se ofrece enseguida al primero de la fila")
     void cancelarOfreceAlPrimero() throws Exception {
         String a = nuevoUid();
