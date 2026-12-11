@@ -1,13 +1,16 @@
 package com.tenisreserve.cuenta;
 
 import java.time.Clock;
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import com.tenisreserve.espejo.EspejoEnVivo;
 
 /**
  * Borra una cuenta (Ley 25.326, derecho de supresión). La fila de users se anonimiza en vez de borrarse:
@@ -17,17 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BorradoDeCuenta {
 
-    /** Tablas con datos que solo le sirven al jugador; se borran si existen en este esquema. */
-    private static final List<String> TABLAS_PERSONALES = List.of("push_devices", "notifications");
-
     private final JdbcClient jdbc;
     private final Clock reloj;
     private final CuentasDeFirebase firebase;
+    private final EspejoEnVivo espejo;
 
-    public BorradoDeCuenta(JdbcClient jdbc, Clock reloj, CuentasDeFirebase firebase) {
+    public BorradoDeCuenta(JdbcClient jdbc, Clock reloj, CuentasDeFirebase firebase, EspejoEnVivo espejo) {
         this.jdbc = jdbc;
         this.reloj = reloj;
         this.firebase = firebase;
+        this.espejo = espejo;
     }
 
     /**
@@ -64,12 +66,8 @@ public class BorradoDeCuenta {
                 .param("id", id)
                 .update();
         jdbc.sql("DELETE FROM club_admins WHERE user_id = :id").param("id", id).update();
-        for (String tabla : TABLAS_PERSONALES) {
-            if (existe(tabla)) {
-                // El nombre sale de la lista fija de arriba, nunca del pedido.
-                jdbc.sql("DELETE FROM " + tabla + " WHERE user_id = :id").param("id", id).update();
-            }
-        }
+        jdbc.sql("DELETE FROM push_devices WHERE user_id = :id").param("id", id).update();
+        jdbc.sql("DELETE FROM notifications WHERE user_id = :id").param("id", id).update();
         jdbc.sql("""
                 UPDATE users SET
                     deleted_uid_hash = encode(sha256(convert_to(firebase_uid, 'UTF8')), 'hex'),
@@ -89,13 +87,13 @@ public class BorradoDeCuenta {
                 .param("id", id)
                 .update();
         firebase.borrar(firebaseUid, id);
+        // El espejo de Firestore se limpia recién cuando el borrado quedó firme en la base.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                espejo.borrarUsuario(firebaseUid);
+            }
+        });
         return id;
-    }
-
-    private boolean existe(String tabla) {
-        return jdbc.sql("SELECT to_regclass(:tabla) IS NOT NULL")
-                .param("tabla", "public." + tabla)
-                .query(Boolean.class)
-                .single();
     }
 }

@@ -32,4 +32,9 @@ class EspejoEnLog implements EspejoEnVivo {
     public void borrarDispositivo(String ownerUid, String tokenHash) {
         log.debug("Espejo apagado: se borra el dispositivo {}", tokenHash);
     }
+
+    @Override
+    public void borrarUsuario(String ownerUid) {
+        log.debug("Espejo apagado: se borra un usuario");
+    }
 }

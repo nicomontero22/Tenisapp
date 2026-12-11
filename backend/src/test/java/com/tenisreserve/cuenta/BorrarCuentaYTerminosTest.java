@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -29,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.tenisreserve.PruebaIntegracion;
 import com.tenisreserve.TokensDePrueba;
+import com.tenisreserve.espejo.EspejoEnVivo;
 
 @DisplayName("Fase 8 - Borrar mi cuenta, términos y cabeceras de seguridad")
 class BorrarCuentaYTerminosTest extends PruebaIntegracion {
@@ -36,6 +39,7 @@ class BorrarCuentaYTerminosTest extends PruebaIntegracion {
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
     @MockitoBean CuentasDeFirebase firebase;
+    @MockitoBean EspejoEnVivo espejo;
 
     private static String uid() {
         return "uid-" + UUID.randomUUID();
@@ -93,6 +97,7 @@ class BorrarCuentaYTerminosTest extends PruebaIntegracion {
         assertThat(fila.get("deleted_at")).isNotNull();
         assertThat(jdbc.sql("SELECT count(*) FROM bookings WHERE id = ?").param(jugada).query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT count(*) FROM club_admins WHERE user_id = ?").param(id).query(Integer.class).single()).isZero();
+        verify(espejo).borrarUsuario(uid);
     }
 
     @Test
@@ -138,6 +143,7 @@ class BorrarCuentaYTerminosTest extends PruebaIntegracion {
         Map<String, Object> fila = jdbc.sql("SELECT firebase_uid, deleted_at FROM users WHERE id = ?").param(id).query().singleRow();
         assertThat(fila.get("firebase_uid")).isEqualTo(uid);
         assertThat(fila.get("deleted_at")).isNull();
+        verify(espejo, never()).borrarUsuario(any());
     }
 
     @Test
