@@ -35,3 +35,9 @@ El plan completo, por fases y con su lista de seguridad, está en `docs/plan.md`
 - Migraciones: archivos nuevos `V<n>__*.sql`; nunca editar una que ya está en `main`.
 - Fechas en UTC, ids UUID, endpoints bajo `/api` con token (salvo health y el webhook de Mercado Pago, que valida firma).
 - Todo en español: código de dominio en inglés está bien, pero textos, commits y PR en español.
+
+## Gastar pocos tokens
+- A cada agente pasale solo la sección de su fase y los archivos que le tocan.
+- `pruebas` y `seguridad` trabajan sobre el diff de la rama, no sobre todo el repo.
+- PR chicos: una fase grande se parte en backend y front.
+- Los agentes usan `model: sonnet`; para algo más difícil se puede subir a `opus` a mano.
