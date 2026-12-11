@@ -16,7 +16,7 @@ import com.tenisreserve.espejo.EspejoEnVivo.ReservaEnVivo;
 
 /** Lectura de reservas con su club y cancha, respetando quién puede verlas. */
 @Component
-class ConsultaDeReservas {
+public class ConsultaDeReservas {
 
     /** Horas de cancelación gratis cuando el club no definió política. */
     static final int HORAS_GRATIS_POR_DEFECTO = 24;
@@ -43,16 +43,16 @@ class ConsultaDeReservas {
             """;
 
     /** Fila completa, con lo que necesitan las reglas además de lo que ve el jugador. */
-    record Fila(UUID id, UUID clubId, String clubName, String clubTimezone, UUID courtId, String courtName,
+    public record Fila(UUID id, UUID clubId, String clubName, String clubTimezone, UUID courtId, String courtName,
             String surface, Instant startAt, Instant endAt, String status, Instant holdExpiresAt, BigDecimal price,
             Instant cancelledAt, boolean lateCancellation, UUID userId, String ownerUid, int attendanceScore,
             int freeHours, boolean fromWaitlist) {
 
-        Instant cancelacionGratisHasta() {
+        public Instant cancelacionGratisHasta() {
             return startAt.minus(Duration.ofHours(freeHours));
         }
 
-        ReservaEnVivo enVivo() {
+        public ReservaEnVivo enVivo() {
             return new ReservaEnVivo(id, ownerUid, courtId, startAt, endAt, status, holdExpiresAt);
         }
     }
@@ -68,13 +68,13 @@ class ConsultaDeReservas {
     }
 
     /** La reserva si el usuario la puede ver. */
-    Optional<Fila> visible(UUID id, String uid) {
+    public Optional<Fila> visible(UUID id, String uid) {
         return jdbc.sql(SELECT + " WHERE b.id = :id AND " + PUEDE_VER).param("id", id).param("uid", uid)
                 .query(ConsultaDeReservas::fila).optional();
     }
 
     /** Sin control de acceso: para las tareas internas. */
-    Optional<Fila> porId(UUID id) {
+    public Optional<Fila> porId(UUID id) {
         return jdbc.sql(SELECT + " WHERE b.id = :id").param("id", id).query(ConsultaDeReservas::fila).optional();
     }
 
@@ -84,7 +84,7 @@ class ConsultaDeReservas {
                 .param("uid", uid).query(ConsultaDeReservas::fila).list();
     }
 
-    Reserva vista(Fila f) {
+    public Reserva vista(Fila f) {
         Instant ahora = reloj.instant();
         boolean activa = "HOLD".equals(f.status()) || "CONFIRMED".equals(f.status());
         boolean cancelable = activa && ahora.isBefore(f.startAt());
