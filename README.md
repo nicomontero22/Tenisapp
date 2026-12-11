@@ -12,9 +12,11 @@ Reservas de canchas de tenis con pago por Mercado Pago, avisos, panel del club y
 Necesitás Docker.
 
 ```bash
-cp .env.example .env   # completá POSTGRES_PASSWORD y REDIS_PASSWORD con lo que quieras
+cp .env.example .env   # completá POSTGRES_PASSWORD, REDIS_PASSWORD (lo que quieras) y FIREBASE_PROJECT_ID
 docker compose up --build
 ```
+
+Sin `FIREBASE_PROJECT_ID` el backend no arranca a propósito: es el id del proyecto de Firebase de desarrollo (Configuración del proyecto > ID del proyecto) y sin él no puede validar los tokens de login.
 
 - Front: http://localhost:3000
 - API: http://localhost:8080/actuator/health

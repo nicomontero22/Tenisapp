@@ -41,7 +41,7 @@ services:
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       CORS_ALLOWED_ORIGINS: http://localhost:3000
-      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_PROJECT_ID: "${FIREBASE_PROJECT_ID:?Falta FIREBASE_PROJECT_ID (id del proyecto de Firebase de desarrollo), completalo en .env}"
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
     ports:
