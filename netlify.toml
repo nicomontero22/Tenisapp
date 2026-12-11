@@ -1,0 +1,11 @@
+# El front vive en web/ desde la Fase 0.
+[build]
+  base = "web"
+  command = "CI=false npm run build"
+  publish = "build"
+
+# React Router: toda ruta sirve index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
