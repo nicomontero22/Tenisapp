@@ -75,10 +75,11 @@ export default function Resultado({ reservaId, pista, onCerrar }) {
     return <div className="rv-hoja__cuerpo rv-hoja__cuerpo--hold"><MarcaEnElPolvo veredicto="pendiente" /><p className="rv-hoja__bajada">Mirando cómo picó…</p></div>;
   }
 
-  const mia = estado.shares.find((p) => p.mine) || estado.shares[0];
-  // Pago dividido con mi parte ya adentro (o ya terminado): la pantalla viva del pago compartido.
-  if (estado.split && (mia?.status !== 'PENDING' || estado.bookingStatus !== 'HOLD')) {
-    return <PagoCompartido estado={estado} recargar={recargar} onCerrar={onCerrar} />;
+  // Pago dividido: siempre a la pantalla viva del pago compartido. Ahí están las dos acciones
+  // (pagar mi mitad y cubrir la del rival), así que vuelva de la parte que vuelva, lo que sigue es correcto.
+  if (estado.split) {
+    const rechazado = (pista === 'rejected' || pista === 'failure') && estado.bookingStatus === 'HOLD';
+    return <PagoCompartido estado={estado} recargar={recargar} onCerrar={onCerrar} rechazado={rechazado} />;
   }
 
   const zona = estado.clubTimezone;
@@ -116,7 +117,7 @@ export default function Resultado({ reservaId, pista, onCerrar }) {
     setOcupado(true);
     setReintento(null);
     try {
-      const c = estado.split ? await api.pagarParte(estado.bookingId, mia.holderId) : await api.pagarTodo(estado.bookingId);
+      const c = await api.pagarTodo(estado.bookingId);
       irA(c.checkoutUrl);
     } catch (e) {
       setReintento(e);
