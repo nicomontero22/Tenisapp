@@ -44,6 +44,10 @@ app:
   # Fase 2: pedidos por minuto y por IP a los endpoints de consulta (clubes, canchas, disponibilidad).
   rate-limit:
     consultas-por-minuto: 120
+  # Redes desde las que se acepta X-Forwarded-For para saber la IP real del cliente (el proxy de
+  # Cloud Run, un balanceador o nginx). Por defecto, las redes internas; en producción se puede fijar
+  # con PROXIES_CONFIABLES (lista separada por comas, en formato CIDR).
+  proxies-confiables: ${PROXIES_CONFIABLES:127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,::1/128,fc00::/7,fe80::/10}
   # Fase 3: reservas con HOLD y lista de espera.
   reservas:
     duracion-hold: 10m
@@ -59,6 +63,16 @@ app:
   asistencia:
     pago-completo-debajo-de: 70
     sena-eximible-desde: 90
+  # Fase 5: avisos. Spring decide y guarda la bandeja; la Cloud Function solo manda el push.
+  avisos:
+    recordar-antes-de-jugar: 2h
+    # Si reservó sobre la hora y ya recibió "turno confirmado" hace menos que esto, no se repite.
+    sin-recordatorio-tras-confirmar: 30m
+    # Pagá tu mitad: cuánto antes de que venza el HOLD dividido se le recuerda al rival.
+    recordar-mitad-antes-de-vencer: 10m
+    revisar-cada: 1m
+    revisar-mitades-cada: 30s
+    max-dispositivos-por-usuario: 10
   cors:
     # Orígenes exactos separados por coma (https://dominio). Sin comodines: el arranque los rechaza.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
@@ -75,5 +89,22 @@ app:
     espejo:
       habilitado: ${FIREBASE_ESPEJO_HABILITADO:false}
   mercadopago:
+    # Sin access token se usa la pasarela de prueba (checkout simulado, no se cobra nada).
     access-token: ${MP_ACCESS_TOKEN:}
     webhook-secret: ${MP_WEBHOOK_SECRET:}
+    # URL pública de POST /api/webhooks/mercadopago (obligatoria con access token).
+    notification-url: ${MP_NOTIFICATION_URL:}
+    base-url: https://api.mercadopago.com
+    # En producción: false, así el arranque falla si falta el token en vez de quedar en modo de prueba.
+    modo-prueba-permitido: ${MP_MODO_PRUEBA_PERMITIDO:true}
+    # Avisos con la firma más vieja que esto se rechazan.
+    antiguedad-maxima-aviso: 10m
+  # Fase 4: pagos y "Pagá tu mitad".
+  pagos:
+    moneda: ARS
+    duracion-hold-dividido: 30m
+    enviar-reintegros-cada: 15s
+    # Si Mercado Pago falla, se reintenta cada vez más espaciado (hasta esto) y nunca se abandona.
+    espera-maxima-entre-reintentos: 1h
+  # A dónde vuelve el jugador después de Checkout Pro.
+  web-url: ${FRONT_URL:http://localhost:3000}

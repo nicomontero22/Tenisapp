@@ -1,4 +1,4 @@
-// Cliente de la API de reservas (Fase 2 y 3). Todo pasa por Spring Boot: el front nunca decide
+// Cliente de la API de reservas y pagos (Fases 2, 3 y 4). Todo pasa por Spring Boot: el front nunca decide
 // precios, horarios ni quién gana un turno. Sin REACT_APP_API_URL corre contra un backend de
 // demostración en memoria (demo.js) para poder probar el flujo completo sin levantar nada.
 import axios from 'axios';
@@ -63,7 +63,7 @@ function crearHttp() {
   return {
     get: (url) => http.get(url),
     post: (url, body) => http.post(url, body),
-    del: (url) => http.delete(url),
+    del: (url, body) => http.delete(url, body === undefined ? undefined : { data: body }),
   };
 }
 
@@ -87,4 +87,23 @@ export const api = {
   misEsperas: () => cliente.get('/waitlist/mine'),
   salir: (id) => cliente.del(`/waitlist/${id}`),
   aceptar: (id) => cliente.post(`/waitlist/${id}/accept`),
+
+  // Fase 4: pagos. Nunca se mandan montos: el servidor calcula el precio y cada parte.
+  estadoPago: (id) => cliente.get(`/bookings/${id}/payment`),
+  pagarTodo: (id) => cliente.post(`/bookings/${id}/checkout`),
+  dividir: (id) => cliente.post(`/bookings/${id}/split`),
+  pagarParte: (id, userId) => cliente.post(`/bookings/${id}/players/${userId}/checkout`),
+  cubrir: (id) => cliente.post(`/bookings/${id}/cover`),
+  /** Con puntaje alto y si el club lo permite: confirma sin pagar online (todo se paga en el club). */
+  eximirSena: (id) => cliente.post(`/bookings/${id}/waive-deposit`),
+  invitacion: (codigo) => cliente.get(`/split-invites/${encodeURIComponent(codigo)}`),
+  sumarse: (codigo) => cliente.post(`/split-invites/${encodeURIComponent(codigo)}/join`),
+  /** Solo en modo de prueba (sin Mercado Pago real): el checkout simulado "cobra". */
+  pagoDePrueba: (intentId, result) => cliente.post(`/test-payments/${intentId}`, { result }),
+
+  // Fase 5: avisos. La bandeja es de solo lectura para el cliente, salvo marcar como leído.
+  bandeja: () => cliente.get('/me/notifications'),
+  marcarLeidos: (ids) => cliente.post('/me/notifications/read', ids && ids.length ? { ids } : {}),
+  registrarDispositivo: (token, platform = 'WEB') => cliente.post('/me/devices', { token, platform }),
+  borrarDispositivo: (token) => cliente.del('/me/devices', { token }),
 };
