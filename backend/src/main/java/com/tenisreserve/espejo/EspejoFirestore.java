@@ -86,6 +86,18 @@ class EspejoFirestore implements EspejoEnVivo {
         enCarril(coleccion, tokenHash, () -> firestore.collection(coleccion).document(tokenHash).delete().get());
     }
 
+    @Override
+    public void borrarUsuario(String ownerUid) {
+        enCarril("users", ownerUid, () -> {
+            firestore.recursiveDelete(firestore.collection("users").document(ownerUid)).get();
+            for (String coleccion : new String[] { "bookings", "waitlist" }) {
+                for (var doc : firestore.collection(coleccion).whereEqualTo("ownerUid", ownerUid).get().get().getDocuments()) {
+                    doc.getReference().delete().get();
+                }
+            }
+        });
+    }
+
     private void escribir(String coleccion, String id, Map<String, Object> doc) {
         doc.put("updatedAt", Timestamp.now());
         enCarril(coleccion, id, () -> firestore.collection(coleccion).document(id).set(doc, SetOptions.merge()).get());

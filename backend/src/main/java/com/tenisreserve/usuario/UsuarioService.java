@@ -1,5 +1,7 @@
 package com.tenisreserve.usuario;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -21,11 +23,27 @@ public class UsuarioService {
         this.jdbc = jdbc;
     }
 
-    /** Devuelve el usuario del token; si es su primer login, lo crea como jugador. */
-    public Usuario obtenerOCrear(String firebaseUid, String email, String nombre) {
+    /**
+     * Devuelve el usuario del token; si es su primer login, lo crea como jugador. Si ese uid borró su cuenta,
+     * solo un login posterior al borrado (auth_time) puede empezar una cuenta nueva: un token viejo que
+     * sigue vivo en otro dispositivo no la recrea.
+     */
+    public Usuario obtenerOCrear(String firebaseUid, String email, String nombre, Instant ingreso) {
         Optional<Usuario> existente = buscar(firebaseUid);
         if (existente.isPresent()) {
             return existente.get();
+        }
+        Timestamp borrada = jdbc.sql("""
+                SELECT deleted_at FROM users
+                WHERE deleted_uid_hash = encode(sha256(convert_to(:uid, 'UTF8')), 'hex')
+                ORDER BY deleted_at DESC LIMIT 1
+                """)
+                .param("uid", firebaseUid)
+                .query(Timestamp.class)
+                .optional()
+                .orElse(null);
+        if (borrada != null && (ingreso == null || !ingreso.isAfter(borrada.toInstant()))) {
+            throw new DisabledException("La cuenta se borró; hay que volver a entrar");
         }
         try {
             jdbc.sql("""

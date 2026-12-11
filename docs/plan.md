@@ -231,8 +231,8 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 ### Fase 8. Lanzamiento
 
 - [ ] Cumplir la Ley 25.326 de datos personales: política de privacidad, consentimiento y registro de la base ante la AAIP (confirmar el trámite)
-- [ ] Borrar mi cuenta elimina o anonimiza los datos y deja las reservas pagas solo con lo que pide la ley contable
-- [ ] El teléfono de un jugador lo ve solo el rival de una reserva confirmada
+- [x] Borrar mi cuenta elimina o anonimiza los datos y deja las reservas pagas solo con lo que pide la ley contable (`DELETE /api/me` pide un login de hace menos de 5 minutos y no deja borrar con reservas por jugar)
+- [x] El teléfono de un jugador lo ve solo el rival de una reserva confirmada (hoy es más estricto: ninguna respuesta de la API muestra el teléfono de otro jugador; el panel del club ve solo el teléfono que el club carga en una reserva a mano)
 - [ ] Escaneo con OWASP ZAP sin hallazgos altos
 - [ ] Cabeceras de seguridad (HSTS, CSP), backups cifrados y logs sin tokens ni datos personales
 
@@ -249,7 +249,7 @@ Todos los endpoints van bajo `/api`, piden el token de Firebase y devuelven JSON
 | 5 | Bandeja de notificaciones | `POST /me/devices`; Cloud Functions de push, recordatorio y aviso de lista de espera |
 | 6 | Agenda del club, Bloqueos, Precios, Cobros, Escáner de QR; para el jugador, Mi QR de ingreso | `GET /admin/agenda?date=`, `POST /admin/blocks`, `PUT /admin/prices`, `POST /admin/bookings`, `GET /admin/payments?from=&to=`, `GET /bookings/{id}/qr`, `POST /admin/checkins` |
 | 7 | Cargar resultado, Ranking, Perfil con ELO | `POST /matches`, `POST /matches/{id}/confirm`, `GET /rankings?clubId=`, `GET /users/{id}/rating-history` |
-| 8 | Términos, Privacidad, Borrar mi cuenta | `DELETE /me` (dispara el borrado de datos) |
+| 8 | Términos, Privacidad, Borrar mi cuenta | `DELETE /me` (dispara el borrado de datos), `GET /me/terms`, `PUT /me/terms` (registro del consentimiento) |
 
 ## Ideas diferenciales
 

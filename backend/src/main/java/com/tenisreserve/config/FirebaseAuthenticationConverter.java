@@ -32,7 +32,8 @@ public class FirebaseAuthenticationConverter implements Converter<Jwt, AbstractA
         if (email == null || email.isBlank() || !Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))) {
             throw new DisabledException("El token no trae un email verificado");
         }
-        Usuario usuario = usuarios.obtenerOCrear(jwt.getSubject(), email, jwt.getClaimAsString("name"));
+        Usuario usuario = usuarios.obtenerOCrear(jwt.getSubject(), email, jwt.getClaimAsString("name"),
+                jwt.getClaimAsInstant("auth_time"));
         return new JwtAuthenticationToken(jwt,
                 List.of(new SimpleGrantedAuthority("ROLE_" + usuario.role())), jwt.getSubject());
     }

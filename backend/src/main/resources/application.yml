@@ -88,6 +88,8 @@ app:
     # Fase 3: espejo de reservas en Firestore. Apagado, solo escribe en el log.
     espejo:
       habilitado: ${FIREBASE_ESPEJO_HABILITADO:false}
+    # Fase 8: borrar mi cuenta también borra el usuario de Firebase Authentication (true en producción).
+    borrar-cuentas: ${FIREBASE_BORRAR_CUENTAS:false}
   mercadopago:
     # Sin access token se usa la pasarela de prueba (checkout simulado, no se cobra nada).
     access-token: ${MP_ACCESS_TOKEN:}
@@ -108,3 +110,9 @@ app:
     espera-maxima-entre-reintentos: 1h
   # A dónde vuelve el jugador después de Checkout Pro.
   web-url: ${FRONT_URL:http://localhost:3000}
+  # Fase 8: versión vigente de los términos y la política de privacidad. Si cambian los textos, se sube.
+  legal:
+    version-terminos: ${TERMINOS_VERSION:2026-12-11}
+  cuenta:
+    # Para borrar la cuenta hay que haber entrado hace menos que esto.
+    login-reciente: 5m

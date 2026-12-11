@@ -41,4 +41,10 @@ public interface EspejoEnVivo {
     void publicar(DispositivoEnVivo dispositivo);
 
     void borrarDispositivo(String ownerUid, String tokenHash);
+
+    /**
+     * Fase 8, borrar mi cuenta: saca del espejo todo lo del uid (users/{uid} con sus avisos y tokens, y sus
+     * documentos en bookings y waitlist).
+     */
+    void borrarUsuario(String ownerUid);
 }
