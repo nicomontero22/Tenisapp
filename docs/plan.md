@@ -80,8 +80,8 @@ Hecho cuando: un usuario nuevo entra con Google, completa su perfil y un pedido 
 
 ### Fase 2. Clubes, canchas y disponibilidad
 
-- [ ] Carga de club, canchas y precios por franja (al principio puede ser un seed)
-- [ ] Cálculo de turnos libres por cancha y día, restando reservas y bloqueos
+- [x] Carga de club, canchas y precios por franja (al principio puede ser un seed) (seed del perfil dev; la carga desde el panel del club queda para más adelante)
+- [x] Cálculo de turnos libres por cancha y día, restando reservas y bloqueos
 - [ ] Pantalla de inicio con canchas y pantalla de grilla de horarios
 
 Hecho cuando: la grilla muestra los turnos libres y su precio, y un bloqueo cargado a mano los saca.
@@ -179,9 +179,9 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 2. Canchas
 
-- [ ] Ids con UUID, no números correlativos que se puedan recorrer
-- [ ] Validación de todo lo que entra (fechas, rangos, textos) antes de tocar la base
-- [ ] Límite de pedidos por IP en los endpoints de consulta
+- [x] Ids con UUID, no números correlativos que se puedan recorrer
+- [x] Validación de todo lo que entra (fechas, rangos, textos) antes de tocar la base
+- [x] Límite de pedidos por IP en los endpoints de consulta
 
 ### Fase 3. Reservas y abuso
 
