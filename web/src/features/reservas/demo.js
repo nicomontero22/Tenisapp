@@ -83,6 +83,8 @@ export function crearDemo({ latencia = 280, reloj = () => Date.now(), liberarEsp
       .filter((e) => e.courtId === courtId && e.startAt === startAt && e.status === 'WAITING')
       .sort((a, b) => a.position - b.position)[0];
     if (!siguiente) return;
+    // La oferta cuenta para el máximo de 2 HOLD: con 2 sin pagar, en el servidor pasa al siguiente.
+    if ([...reservas.values()].filter((r) => r.status === 'HOLD').length >= 2) return;
     const ocupado = [...reservas.values()].some((r) => activa(r) && r.courtId === courtId && r.startAt === startAt);
     if (ocupado) return;
     const plazo = new Date(Math.min(ahora + 5 * MIN, Date.parse(startAt))).toISOString();
@@ -169,7 +171,7 @@ export function crearDemo({ latencia = 280, reloj = () => Date.now(), liberarEsp
       if (t instanceof Error) return esperar(t);
       if (t.status === 'BOOKED') return esperar(error('TURNO_TOMADO', 'Ese turno lo acaba de tomar otra persona. Podés anotarte en la lista de espera.'));
       if (t.status === 'PAST') return esperar(error('TURNO_PASADO', 'Ese turno ya pasó.', 400));
-      const holds = [...reservas.values()].filter((r) => r.status === 'HOLD' && !r.fromWaitlist).length;
+      const holds = [...reservas.values()].filter((r) => r.status === 'HOLD').length;
       if (holds >= 2) return esperar(error('MAXIMO_DE_HOLDS', 'Ya tenés 2 turnos esperando pago. Pagá o soltá uno para tomar otro.'));
       const r = {
         id: nuevoId('res'), courtId: body.courtId, startAt: t.startAt, endAt: t.endAt, status: 'HOLD',
