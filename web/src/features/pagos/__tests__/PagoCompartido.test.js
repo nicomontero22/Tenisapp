@@ -38,3 +38,8 @@ test('vencida con un solo pago: avisa que se devuelve la plata', () => {
   expect(screen.getByRole('heading', { name: 'Se borró la cancha' })).toBeInTheDocument();
   expect(screen.getByText(/Ya te devolvimos/)).toBeInTheDocument();
 });
+
+test('con seña, explica que el resto se paga en el club y que no se devuelve', () => {
+  render(<PagoCompartido estado={{ ...base, deposit: true, onlineAmount: 4500, balanceAtClub: 10500 }} />);
+  expect(screen.getByText(/se paga en el club/)).toHaveTextContent('La seña no se devuelve');
+});

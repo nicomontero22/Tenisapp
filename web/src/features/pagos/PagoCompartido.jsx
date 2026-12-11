@@ -142,6 +142,12 @@ export default function PagoCompartido({ estado, recargar, onCerrar }) {
         )}
       </AnimatePresence>
 
+      {estado.deposit && !termino && (
+        <p className="pg-sena">
+          Se paga online la seña ({precio(estado.onlineAmount)}), mitad cada uno. El resto
+          ({precio(estado.balanceAtClub)}) se paga en el club. La seña no se devuelve si se cancela.
+        </p>
+      )}
       <AvisoError error={error} />
       {reintegro && !termino && (
         <p className="rv-nota">{MOTIVOS[reintegro.reason] || 'Te devolvemos un pago.'} {precio(reintegro.amount)}.</p>

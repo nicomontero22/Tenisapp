@@ -117,6 +117,8 @@ export function crearDemo({
       canSplit: !p.split && vivo(r) && p.partes.every((x) => x.status === 'PENDING'),
       canCover: p.split && vivo(r) && rivalPendiente,
       refunds: p.refunds, testMode: true,
+      // El club de la demo cobra el turno completo (100%): no hay saldo en el club.
+      onlineAmount: r.price, deposit: false, balanceAtClub: 0,
     };
   }
 

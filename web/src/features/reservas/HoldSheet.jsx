@@ -49,13 +49,18 @@ function Contenido({ pedido, reservaInicial, onCerrar, onCambio }) {
   const [confirmarSoltar, setConfirmarSoltar] = useState(false);
   // Fase 4: si la reserva ya está dividida, se muestra el pago compartido en vez del reloj.
   const [compartido, setCompartido] = useState(null);
+  const [pago, setPago] = useState(null);
 
   useEffect(() => { if (reserva && onCambio) onCambio(reserva); }, [reserva?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!reserva?.id || reserva.status !== 'HOLD') return undefined;
     let vivo = true;
-    api.estadoPago(reserva.id).then((e) => vivo && e?.split && setCompartido(e)).catch(() => {});
+    api.estadoPago(reserva.id).then((e) => {
+      if (!vivo || !e) return;
+      setPago(e);
+      if (e.split) setCompartido(e);
+    }).catch(() => {});
     return () => { vivo = false; };
   }, [reserva?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -134,14 +139,14 @@ function Contenido({ pedido, reservaInicial, onCerrar, onCambio }) {
 
   return (
     <EstadoDeReserva
-      reserva={reserva} ocupado={ocupado} error={error} onDividida={setCompartido}
+      reserva={reserva} pago={pago} ocupado={ocupado} error={error} onDividida={setCompartido}
       confirmarSoltar={confirmarSoltar} setConfirmarSoltar={setConfirmarSoltar}
       onSoltar={soltar} onCerrar={onCerrar}
     />
   );
 }
 
-function EstadoDeReserva({ reserva, ocupado, error, confirmarSoltar, setConfirmarSoltar, onSoltar, onCerrar, onDividida }) {
+function EstadoDeReserva({ reserva, pago, ocupado, error, confirmarSoltar, setConfirmarSoltar, onSoltar, onCerrar, onDividida }) {
   // Mientras la hoja se va, el reloj se detiene: no re-renderizar durante la salida.
   const presente = useIsPresent();
   const ahora = useAhora(250, presente && reserva.status === 'HOLD');
@@ -205,7 +210,7 @@ function EstadoDeReserva({ reserva, ocupado, error, confirmarSoltar, setConfirma
       <AvisoError error={error} />
       {enHold && !vencido ? (
         <>
-          {!confirmarSoltar && <EleccionDePago reserva={reserva} modoPrueba={modoDemo} onDividida={onDividida} />}
+          {!confirmarSoltar && <EleccionDePago reserva={reserva} pago={pago} modoPrueba={modoDemo || pago?.testMode} onDividida={onDividida} />}
           <div className="rv-acciones">
             {confirmarSoltar ? (
               <>

@@ -31,7 +31,7 @@ export default function CheckoutDePrueba({ intentId, reservaId, onCerrar }) {
 
   const zona = estado?.clubTimezone;
   const parte = estado?.split ? estado.shares.find((p) => p.status === 'PENDING' && (p.mine || estado.owner)) : null;
-  const monto = parte ? parte.amount : estado?.price;
+  const monto = parte ? parte.amount : (estado?.onlineAmount ?? estado?.price);
 
   return (
     <motion.div className="rv-hoja__cuerpo pg-prueba" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={resorte}>

@@ -89,7 +89,9 @@ export default function Resultado({ reservaId, pista, onCerrar }) {
   if (estado.bookingStatus === 'CONFIRMED') {
     veredicto = 'adentro';
     titulo = '¡Adentro!';
-    bajada = 'Pago aprobado. El turno es tuyo.';
+    bajada = estado.deposit
+      ? `Seña aprobada. El turno es tuyo: el resto (${precio(estado.balanceAtClub)}) se paga en el club.`
+      : 'Pago aprobado. El turno es tuyo.';
   } else if (reintegro) {
     veredicto = 'afuera';
     titulo = 'Te devolvemos la plata';
