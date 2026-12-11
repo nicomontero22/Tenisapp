@@ -4,11 +4,15 @@
 // navegador y no llama a nadie.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { firebaseConfigurado, iniciarFirebase } from '../sesion/firebase';
+import { empezarAlta, mensajeDeSegundoPaso, resolverIngreso, terminarAlta } from '../sesion/dobleVerificacion';
 import { configurarSesion, crearPerfilDemo, perfilReal } from '../sesion/apiPerfil';
 import { configurarAppCheck, configurarToken } from '../features/reservas/api';
 import { registrarFuenteEnVivo } from '../features/reservas/enVivo';
 
 const AuthContext = createContext();
+
+/** Para piezas que también se usan fuera de la sesión (por ejemplo, el panel en los tests). */
+export const useAuthOpcional = () => useContext(AuthContext);
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
@@ -59,6 +63,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [entrando, setEntrando] = useState(false);
   const [error, setError] = useState(null);
+  const [segundoPaso, setSegundoPaso] = useState(null); // error de Firebase que pide el código
   const cuentaRef = useRef(null); // cuenta de Google (o simulada) activa
   const fb = useRef(null);
 
@@ -92,7 +97,11 @@ export const AuthProvider = ({ children }) => {
         configurarSesion({ token, appCheck: f.tokenAppCheck });
         if (f.escucharDoc) registrarFuenteEnVivo(f.escucharDoc);
         // Si el navegador bloqueó la ventana y se entró por redirección, acá vuelve el resultado.
-        f.m.getRedirectResult(f.auth).catch((e) => vivo && setError(mensajeDeError(e)));
+        f.m.getRedirectResult(f.auth).catch((e) => {
+          if (!vivo) return;
+          if (e?.code === 'auth/multi-factor-auth-required') setSegundoPaso(e);
+          else setError(mensajeDeError(e));
+        });
         cortar = f.m.onAuthStateChanged(f.auth, async (cuenta) => {
           try {
             if (cuenta) await cargarPerfil(cuenta);
@@ -133,6 +142,12 @@ export const AuthProvider = ({ children }) => {
         await f.m.signInWithPopup(f.auth, f.proveedor);
       } catch (e) {
         if (e?.code === 'auth/popup-blocked') return f.m.signInWithRedirect(f.auth, f.proveedor);
+        if (e?.code === 'auth/multi-factor-auth-required') {
+          // La cuenta tiene verificación en dos pasos: el login sigue con el código de la app.
+          setSegundoPaso(e);
+          setEntrando(false);
+          return { success: false, segundoPaso: true };
+        }
         throw e;
       }
       // onAuthStateChanged carga el perfil y apaga "entrando".
@@ -188,6 +203,43 @@ export const AuthProvider = ({ children }) => {
     return { success: true };
   }, [user]);
 
+  /** Termina el login con el código de la app de autenticación. */
+  const confirmarSegundoPaso = useCallback(async (codigo) => {
+    if (!segundoPaso) return { success: false };
+    setEntrando(true);
+    try {
+      await resolverIngreso(fb.current || (await iniciarFirebase()), segundoPaso, codigo);
+      setSegundoPaso(null);
+      return { success: true }; // onAuthStateChanged carga el perfil
+    } catch (e) {
+      setEntrando(false);
+      return { success: false, error: mensajeDeSegundoPaso(e) };
+    }
+  }, [segundoPaso]);
+
+  const cancelarSegundoPaso = useCallback(() => { setSegundoPaso(null); setError(null); }, []);
+
+  /** Alta del segundo paso (encargados del club). Paso 1: secreto y QR. */
+  const empezarDobleVerificacion = useCallback(async () => {
+    if (!firebaseConfigurado) return { success: false, error: 'En modo prueba no hay verificación en dos pasos.' };
+    try {
+      return { success: true, ...(await empezarAlta(fb.current || (await iniciarFirebase()))) };
+    } catch (e) {
+      return { success: false, error: mensajeDeSegundoPaso(e) };
+    }
+  }, []);
+
+  /** Paso 2: confirma con el código. El token actual no trae el segundo paso, así que se vuelve a entrar. */
+  const terminarDobleVerificacion = useCallback(async (secreto, codigo) => {
+    try {
+      await terminarAlta(fb.current || (await iniciarFirebase()), secreto, codigo);
+      await logout();
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: mensajeDeSegundoPaso(e) };
+    }
+  }, [logout]);
+
   const value = {
     user,
     loading,
@@ -196,6 +248,11 @@ export const AuthProvider = ({ children }) => {
     modoPrueba: !firebaseConfigurado,
     loginWithGoogle,
     logout,
+    segundoPaso: Boolean(segundoPaso),
+    confirmarSegundoPaso,
+    cancelarSegundoPaso,
+    empezarDobleVerificacion,
+    terminarDobleVerificacion,
     completeProfile,
     completeClubProfile: updateProfile,
     updateProfile,

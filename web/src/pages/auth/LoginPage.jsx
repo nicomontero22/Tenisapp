@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
+import CodigoDeSegundoPaso from '../../sesion/CodigoDeSegundoPaso';
 import '../../sesion/sesion.css';
 
 const LogoGoogle = () => (
@@ -94,7 +95,7 @@ function CanchaDeNoche({ luz, quieto }) {
 }
 
 const LoginPage = () => {
-  const { loginWithGoogle, entrando, error, modoPrueba } = useAuth();
+  const { loginWithGoogle, entrando, error, modoPrueba, segundoPaso, confirmarSegundoPaso, cancelarSegundoPaso } = useAuth();
   const quieto = useReducedMotion();
   const [rolDePrueba, setRolDePrueba] = useState('PLAYER');
   const [encima, setEncima] = useState(false);
@@ -118,6 +119,14 @@ const LoginPage = () => {
           Entrá con Google y reservá en segundos. Mientras pagás, el turno queda a tu nombre.
         </p>
 
+        {segundoPaso ? (
+          <CodigoDeSegundoPaso
+            textoBoton="Entrar"
+            ayuda="Tu cuenta tiene verificación en dos pasos."
+            onConfirmar={confirmarSegundoPaso}
+            onCancelar={cancelarSegundoPaso}
+          />
+        ) : (
         <motion.button
           type="button"
           className="ss-google"
@@ -133,6 +142,7 @@ const LoginPage = () => {
           <LogoGoogle />
           <span>{entrando ? 'Prendiendo las luces…' : 'Seguir con Google'}</span>
         </motion.button>
+        )}
 
         {error && <p className="ss-error" role="alert">{error}</p>}
 
