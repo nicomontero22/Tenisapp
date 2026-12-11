@@ -31,11 +31,13 @@ public class LimiteDeConsultasFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(LimiteDeConsultasFilter.class);
 
     private final StringRedisTemplate redis;
+    private final IpDelCliente ipDelCliente;
     private final int porMinuto;
 
-    public LimiteDeConsultasFilter(StringRedisTemplate redis,
+    public LimiteDeConsultasFilter(StringRedisTemplate redis, IpDelCliente ipDelCliente,
             @Value("${app.rate-limit.consultas-por-minuto:120}") int porMinuto) {
         this.redis = redis;
+        this.ipDelCliente = ipDelCliente;
         this.porMinuto = porMinuto;
     }
 
@@ -51,7 +53,7 @@ public class LimiteDeConsultasFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         long minuto = Instant.now().getEpochSecond() / 60;
-        String clave = "rl:consultas:" + request.getRemoteAddr() + ":" + minuto;
+        String clave = "rl:consultas:" + ipDelCliente.de(request) + ":" + minuto;
         Long cuenta = null;
         try {
             cuenta = redis.opsForValue().increment(clave);

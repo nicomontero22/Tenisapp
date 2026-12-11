@@ -44,6 +44,10 @@ app:
   # Fase 2: pedidos por minuto y por IP a los endpoints de consulta (clubes, canchas, disponibilidad).
   rate-limit:
     consultas-por-minuto: 120
+  # Redes desde las que se acepta X-Forwarded-For para saber la IP real del cliente (el proxy de
+  # Cloud Run, un balanceador o nginx). Por defecto, las redes internas; en producción se puede fijar
+  # con PROXIES_CONFIABLES (lista separada por comas, en formato CIDR).
+  proxies-confiables: ${PROXIES_CONFIABLES:127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,::1/128,fc00::/7,fe80::/10}
   # Fase 3: reservas con HOLD y lista de espera.
   reservas:
     duracion-hold: 10m
@@ -67,8 +71,25 @@ app:
     partidos-rankeados-por-semana: 2
     # Cargas de resultado por usuario y por hora (frena usar el email del rival para buscar cuentas).
     cargas-por-hora: 20
+  # Fase 5: avisos. Spring decide y guarda la bandeja; la Cloud Function solo manda el push.
+  avisos:
+    recordar-antes-de-jugar: 2h
+    # Si reservó sobre la hora y ya recibió "turno confirmado" hace menos que esto, no se repite.
+    sin-recordatorio-tras-confirmar: 30m
+    # Pagá tu mitad: cuánto antes de que venza el HOLD dividido se le recuerda al rival.
+    recordar-mitad-antes-de-vencer: 10m
+    revisar-cada: 1m
+    revisar-mitades-cada: 30s
+    max-dispositivos-por-usuario: 10
   cors:
+    # Orígenes exactos separados por coma (https://dominio). Sin comodines: el arranque los rechaza.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  # Fase 1: App Check. En producción va en true; necesita el NÚMERO de proyecto de Firebase.
+  app-check:
+    exigir: ${APP_CHECK_EXIGIR:false}
+    project-number: ${FIREBASE_PROJECT_NUMBER:}
+    # Rutas que no vienen de nuestra web y se validan por su cuenta (firma de Mercado Pago).
+    rutas-libres: /api/webhooks/**
   # Se usan desde la Fase 1 (login) y la Fase 4 (pagos). Valores reales solo por entorno.
   firebase:
     project-id: ${FIREBASE_PROJECT_ID:}
