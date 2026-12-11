@@ -20,7 +20,25 @@ public interface EspejoEnVivo {
             Instant offeredUntil, UUID offeredBookingId) {
     }
 
+    /**
+     * Fase 5: documento users/{ownerUid}/notifications/{id}, la bandeja. Al crearse, una Cloud Function
+     * manda el push con un texto fijo según {@code kind}: el título y el cuerpo de acá solo se ven en la app.
+     */
+    record AvisoEnVivo(UUID id, String ownerUid, String kind, String title, String body, String link,
+            UUID bookingId, Instant createdAt, Instant expiresAt, Instant readAt) {
+    }
+
+    /** Fase 5: documento users/{ownerUid}/fcmTokens/{tokenHash}, de donde la Function saca a quién mandar. */
+    record DispositivoEnVivo(String ownerUid, String tokenHash, String token, String platform) {
+    }
+
     void publicar(ReservaEnVivo reserva);
 
     void publicar(EsperaEnVivo espera);
+
+    void publicar(AvisoEnVivo aviso);
+
+    void publicar(DispositivoEnVivo dispositivo);
+
+    void borrarDispositivo(String ownerUid, String tokenHash);
 }

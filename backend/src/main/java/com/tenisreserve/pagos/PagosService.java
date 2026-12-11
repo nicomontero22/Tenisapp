@@ -26,6 +26,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.tenisreserve.avisos.AvisosDeReserva;
 import com.tenisreserve.espejo.EspejoEnVivo;
 import com.tenisreserve.pagos.PasarelaDePagos.PagoInformado;
 import com.tenisreserve.pagos.PasarelaDePagos.PedidoDePreferencia;
@@ -58,12 +59,13 @@ public class PagosService {
     private final Reintegros reintegros;
     private final ConsultaDeReservas consulta;
     private final EspejoEnVivo espejo;
+    private final AvisosDeReserva avisos;
     private final PuntajeDeAsistencia puntaje;
     private final Duration duracionHoldDividido;
     private final String moneda;
 
     public PagosService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, PasarelaDePagos pasarela,
-            Reintegros reintegros, ConsultaDeReservas consulta, EspejoEnVivo espejo, PuntajeDeAsistencia puntaje,
+            Reintegros reintegros, ConsultaDeReservas consulta, EspejoEnVivo espejo, PuntajeDeAsistencia puntaje, AvisosDeReserva avisos,
             @Value("${app.pagos.duracion-hold-dividido:30m}") Duration duracionHoldDividido,
             @Value("${app.pagos.moneda:ARS}") String moneda) {
         this.jdbc = jdbc;
@@ -73,6 +75,7 @@ public class PagosService {
         this.reintegros = reintegros;
         this.consulta = consulta;
         this.espejo = espejo;
+        this.avisos = avisos;
         this.puntaje = puntaje;
         this.duracionHoldDividido = duracionHoldDividido;
         this.moneda = moneda;
@@ -539,6 +542,8 @@ public class PagosService {
     private void confirmar(ReservaPago r) {
         jdbc.sql("UPDATE bookings SET status = 'CONFIRMED', updated_at = now() WHERE id = :id")
                 .param("id", r.id()).update();
+        // Fase 5: "¡Turno confirmado!" a cada jugador (bandeja + push después del commit).
+        avisos.confirmada(r.id(), reloj.instant());
         jdbc.sql("""
                 UPDATE waitlist_entries SET status = 'ACCEPTED', updated_at = now()
                 WHERE offered_booking_id = :b AND status = 'OFFERED'

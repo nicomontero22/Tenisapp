@@ -16,5 +16,14 @@ service cloud.firestore {
       allow get: if request.auth != null && resource.data.ownerUid == request.auth.uid;
       allow list, write: if false;
     }
+    // Fase 5: la bandeja de avisos. Cada usuario lee (y escucha en vivo) solo la suya; marcar como
+    // leído pasa por la API, así que nadie escribe desde el cliente.
+    match /users/{uid}/notifications/{avisoId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // Fase 5: tokens de push (fcmTokens), marcas de envío (enviosPush) y pushes del emulador
+    // (pruebaPush): solo los tocan Spring y las Functions con el Admin SDK. La regla de arriba de
+    // todo ya los cierra para cualquier cliente.
   }
 }

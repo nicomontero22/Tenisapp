@@ -16,6 +16,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.tenisreserve.avisos.AvisosDeReserva;
 import com.tenisreserve.espejo.EspejoEnVivo;
 import com.tenisreserve.pagos.Reintegros;
 
@@ -34,15 +35,17 @@ public class VencimientoDeHolds {
     private final ConsultaDeReservas consulta;
     private final EspejoEnVivo espejo;
     private final Reintegros reintegros;
+    private final AvisosDeReserva avisos;
 
     public VencimientoDeHolds(JdbcClient jdbc, Clock reloj, ListaDeEsperaService lista, ConsultaDeReservas consulta,
-            EspejoEnVivo espejo, Reintegros reintegros) {
+            EspejoEnVivo espejo, Reintegros reintegros, AvisosDeReserva avisos) {
         this.jdbc = jdbc;
         this.reloj = reloj;
         this.lista = lista;
         this.consulta = consulta;
         this.espejo = espejo;
         this.reintegros = reintegros;
+        this.avisos = avisos;
     }
 
     private record Vencida(UUID id, UUID courtId, Instant startAt, Instant endAt, BigDecimal price) {
@@ -66,6 +69,7 @@ public class VencimientoDeHolds {
         for (Vencida v : vencidas) {
             // Pago dividido en el que pagó uno solo: se le devuelve lo suyo (Fase 4).
             reintegros.alLiberarse(v.id(), null, Reintegros.FALTO_EL_OTRO_PAGO);
+            avisos.liberadaSinElOtroPago(v.id(), ahora);
             lista.alSoltarseOferta(v.id(), "EXPIRED");
             lista.ofrecerTurnoLiberado(v.courtId(), v.startAt(), v.endAt(), v.price());
             Apoyo.alConfirmar(() -> consulta.porId(v.id()).ifPresent(f -> espejo.publicar(f.enVivo())));
