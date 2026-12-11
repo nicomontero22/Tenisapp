@@ -27,30 +27,6 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
         points: 3420
     };
 
-    // Mock historial de reservas
-    const bookingHistory = [
-        {
-            id: 1, clubName: 'Club River Plate', courtName: 'Cancha 1',
-            date: '2025-02-05', time: '18:00 - 19:30', duration: '1.5h',
-            price: 5000, status: 'completed', surface: 'Polvo de ladrillo'
-        },
-        {
-            id: 2, clubName: 'Lawn Tennis Club', courtName: 'Cancha 3',
-            date: '2025-02-03', time: '10:00 - 11:00', duration: '1h',
-            price: 4200, status: 'completed', surface: 'Césped'
-        },
-        {
-            id: 3, clubName: 'Club Hindú', courtName: 'Cancha 2',
-            date: '2025-02-08', time: '16:00 - 18:00', duration: '2h',
-            price: 5500, status: 'upcoming', surface: 'Cemento'
-        },
-        {
-            id: 4, clubName: 'Buenos Aires Tenis', courtName: 'Cancha 1',
-            date: '2025-01-28', time: '09:00 - 10:00', duration: '1h',
-            price: 3500, status: 'cancelled', surface: 'Polvo de ladrillo'
-        },
-    ];
-
     // Mock match history
     const matchHistory = [
         { id: 1, opponent: 'Carlos M.', result: 'win', score: '6-3, 6-4', date: '2025-02-04', surface: 'Polvo de ladrillo' },
@@ -59,12 +35,6 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
         { id: 4, opponent: 'Diego P.', result: 'win', score: '6-1, 6-0', date: '2025-01-25', surface: 'Césped' },
         { id: 5, opponent: 'Martín G.', result: 'loss', score: '6-7, 4-6', date: '2025-01-20', surface: 'Cemento' },
     ];
-
-    const formatCurrency = (amount) => {
-        return new Intl.NumberFormat('es-AR', {
-            style: 'currency', currency: 'ARS', minimumFractionDigits: 0
-        }).format(amount);
-    };
 
     const getHandLabel = (hand) => {
         return hand === 'right' ? 'Diestro' : hand === 'left' ? 'Zurdo' : hand || '—';
@@ -120,15 +90,6 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
         if (url) {
             updateAvatar(url);
         }
-    };
-
-    const getStatusBadge = (status) => {
-        const map = {
-            completed: { label: 'Completada', color: '#00A86B', bg: '#E6F9F1' },
-            upcoming: { label: 'Próxima', color: '#3B82F6', bg: '#DBEAFE' },
-            cancelled: { label: 'Cancelada', color: '#EF4444', bg: '#FEE2E2' },
-        };
-        return map[status] || map.completed;
     };
 
     return (

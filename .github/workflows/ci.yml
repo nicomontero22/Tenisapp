@@ -48,10 +48,10 @@ jobs:
         env:
           CI: "true"
       - name: Build
-        # CI=false: hoy hay avisos de ESLint en pantallas maqueta; se limpian en sus fases.
+        # CI=true: un aviso de ESLint frena el build, igual que en Vercel.
         run: npm run build
         env:
-          CI: "false"
+          CI: "true"
       - name: Dependencias vulnerables (frena con una crítica en lo que llega al navegador)
         run: npm audit --omit=dev --audit-level=critical
 

@@ -15,7 +15,7 @@ const PlayerSearch = () => {
     const [messageSent, setMessageSent] = useState(false);
 
     // Mock de jugadores
-    const allPlayers = [
+    const allPlayers = useMemo(() => [
         {
             id: 1, name: 'Carlos Martínez', email: 'carlos@test.com',
             avatar: 'https://i.pravatar.cc/150?img=11',
@@ -96,7 +96,7 @@ const PlayerSearch = () => {
             bio: 'Jugadora profesional retirada. Ahora doy clases y compito por diversión.',
             stats: { matchesPlayed: 203, matchesWon: 167, winRate: 82, ranking: 180, points: 9200, currentStreak: 12 },
         },
-    ];
+    ], []);
 
     const locations = [...new Set(allPlayers.map(p => p.location))];
 
@@ -112,7 +112,7 @@ const PlayerSearch = () => {
 
             return matchesSearch && matchesLevel && matchesStyle && matchesLocation;
         });
-    }, [searchQuery, filters]);
+    }, [allPlayers, searchQuery, filters]);
 
     const activeFilterCount = Object.values(filters).filter(v => v !== 'all').length;
 
