@@ -7,7 +7,7 @@ CREATE TABLE users (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     firebase_uid        varchar(128) NOT NULL UNIQUE,
     name                varchar(120) NOT NULL,
-    email               varchar(254) NOT NULL UNIQUE,
+    email               varchar(254) NOT NULL,
     phone               varchar(32),
     phone_verified      boolean      NOT NULL DEFAULT false,
     role                varchar(20)  NOT NULL DEFAULT 'PLAYER'
@@ -20,6 +20,8 @@ CREATE TABLE users (
     updated_at          timestamptz  NOT NULL DEFAULT now(),
     deleted_at          timestamptz
 );
+-- Un email por cuenta, sin importar mayúsculas.
+CREATE UNIQUE INDEX users_email_lower_uq ON users (lower(email));
 
 CREATE TABLE clubs (
     id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
