@@ -73,3 +73,13 @@ test('los precios guardan y avisan cuando dos franjas se pisan', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Guardar precios' }));
   expect(await screen.findByText(/se pisan el mismo día/)).toBeInTheDocument();
 });
+
+test('si la agenda falla al abrir, Reintentar vuelve a mostrar el panel', async () => {
+  const original = panelApi.checkin;
+  jest.spyOn(panelApi, 'checkin')
+    .mockRejectedValueOnce(new ErrorDeReserva('ERROR', 'No se pudo cargar.', 500))
+    .mockImplementation((...a) => original(...a));
+  render(<PanelDelClub />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByRole('tab', { name: 'Agenda' })).toBeInTheDocument();
+});

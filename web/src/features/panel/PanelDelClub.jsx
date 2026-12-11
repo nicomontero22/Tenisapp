@@ -42,6 +42,7 @@ export default function PanelDelClub({ onSalir }) {
 
   const cargarBase = useCallback(() => {
     if (!clubId) return;
+    setError(null);
     setBase(null);
     Promise.all([panelApi.agenda(clubId, fechaLocal(0, ZONA)), panelApi.checkin(clubId)])
       .then(([agenda, checkin]) => setBase({
