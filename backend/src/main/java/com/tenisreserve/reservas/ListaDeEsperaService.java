@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tenisreserve.canchas.Turno;
+import com.tenisreserve.avisos.AvisosDeReserva;
 import com.tenisreserve.espejo.EspejoEnVivo;
 import com.tenisreserve.espejo.EspejoEnVivo.EsperaEnVivo;
 import com.tenisreserve.reservas.Apoyo.Jugador;
@@ -55,13 +56,14 @@ public class ListaDeEsperaService {
     private final LimiteDeReservas limite;
     private final EspejoEnVivo espejo;
     private final ConsultaDeReservas consulta;
+    private final AvisosDeReserva avisos;
     private final Duration duracionOferta;
     private final Duration duracionHold;
     private final int maxPorUsuario;
     private final int maxHolds;
 
     public ListaDeEsperaService(JdbcClient jdbc, Clock reloj, Apoyo apoyo, LimiteDeReservas limite,
-            EspejoEnVivo espejo, ConsultaDeReservas consulta,
+            EspejoEnVivo espejo, ConsultaDeReservas consulta, AvisosDeReserva avisos,
             @Value("${app.lista-de-espera.duracion-oferta:5m}") Duration duracionOferta,
             @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
             @Value("${app.lista-de-espera.max-por-usuario:3}") int maxPorUsuario,
@@ -72,6 +74,7 @@ public class ListaDeEsperaService {
         this.limite = limite;
         this.espejo = espejo;
         this.consulta = consulta;
+        this.avisos = avisos;
         this.duracionOferta = duracionOferta;
         this.duracionHold = duracionHold;
         this.maxPorUsuario = maxPorUsuario;
@@ -249,6 +252,8 @@ public class ListaDeEsperaService {
                        updated_at = now()
                 WHERE id = :id
                 """).param("plazo", utc(plazo)).param("b", reserva).param("id", siguiente.get().id()).update();
+        // Fase 5: push "se liberó tu turno", que vence junto con la oferta.
+        avisos.ofertaDeEspera(siguiente.get().id(), siguiente.get().userId(), reserva, plazo, ahora);
         reflejar(siguiente.get().id());
         reflejarReserva(reserva);
     }

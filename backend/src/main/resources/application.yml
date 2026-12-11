@@ -59,6 +59,16 @@ app:
   asistencia:
     pago-completo-debajo-de: 70
     sena-eximible-desde: 90
+  # Fase 5: avisos. Spring decide y guarda la bandeja; la Cloud Function solo manda el push.
+  avisos:
+    recordar-antes-de-jugar: 2h
+    # Si reservó sobre la hora y ya recibió "turno confirmado" hace menos que esto, no se repite.
+    sin-recordatorio-tras-confirmar: 30m
+    # Pagá tu mitad: cuánto antes de que venza el HOLD dividido se le recuerda al rival.
+    recordar-mitad-antes-de-vencer: 10m
+    revisar-cada: 1m
+    revisar-mitades-cada: 30s
+    max-dispositivos-por-usuario: 10
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   # Se usan desde la Fase 1 (login) y la Fase 4 (pagos). Valores reales solo por entorno.

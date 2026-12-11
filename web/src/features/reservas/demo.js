@@ -2,6 +2,7 @@
 // HOLD, lista de espera con oferta de 5 minutos al primero de la fila, pagos y "Pagá tu mitad") para probar la experiencia
 // sin servidor. Solo se usa cuando no hay REACT_APP_API_URL. Nada de esto es fuente de verdad.
 import { ErrorDeReserva } from './errores';
+import { cuandoRelativo, hora } from './formato';
 
 const MIN = 60 * 1000;
 const ZONA = 'America/Argentina/Buenos_Aires';
@@ -49,6 +50,9 @@ export function crearDemo({
   const esperas = new Map();
   const ajenas = new Map(); // turnos de "otro jugador" que se van a liberar para mostrar la lista de espera
   const liberados = new Set();
+  // Fase 5: la bandeja. En el servidor la arma Spring con una clave por aviso; acá, igual.
+  const bandeja = [];
+  const dispositivos = new Set();
 
   const esperar = (valor) => new Promise((ok, mal) => setTimeout(
     () => (valor instanceof Error ? mal(valor) : ok(valor)), latencia));
@@ -135,10 +139,25 @@ export function crearDemo({
     };
   }
 
+  function avisar(kind, r, title, body, link, expiresAt = null) {
+    const clave = `${kind}:${r.id}`;
+    if (bandeja.some((a) => a.clave === clave)) return;
+    bandeja.unshift({
+      id: nuevoId('aviso'), clave, kind, title, body, link, bookingId: r.id,
+      createdAt: new Date(reloj()).toISOString(), expiresAt, readAt: null,
+    });
+  }
+
+  const cuando = (r) => `${cuandoRelativo(r.startAt, reloj(), ZONA).toLowerCase()} a las ${hora(r.startAt, ZONA)}`;
+  const donde = (r) => `${cancha(r.courtId).name} · ${CLUB.name}`;
+
   function pagarParteDemo(r, parte, pagador) {
     parte.status = 'PAID';
     parte.paidBy = pagador;
-    if (pagoDe(r).partes.every((x) => x.status === 'PAID') && r.status === 'HOLD') r.status = 'CONFIRMED';
+    if (pagoDe(r).partes.every((x) => x.status === 'PAID') && r.status === 'HOLD') {
+      r.status = 'CONFIRMED';
+      avisar('BOOKING_CONFIRMED', r, '¡Turno confirmado!', `Jugás ${cuando(r)} en ${donde(r)}.`, '/?ver=mis');
+    }
   }
 
   function reintegrar(r, motivo) {
@@ -189,6 +208,8 @@ export function crearDemo({
     };
     reservas.set(r.id, r);
     Object.assign(siguiente, { status: 'OFFERED', offeredUntil: plazo, offeredBookingId: r.id });
+    avisar('WAITLIST_OFFER', r, '¡Se liberó tu turno!',
+      `El de ${cuando(r)} en ${donde(r)} es tuyo si lo tomás en los próximos 5 minutos.`, '/?ver=espera', plazo);
   }
 
   /** Lo que en el servidor hace la tarea programada. */
@@ -198,10 +219,19 @@ export function crearDemo({
     for (const r of reservas.values()) {
       if (r.status === 'HOLD' && Date.parse(r.holdExpiresAt) <= ahora) {
         r.status = 'EXPIRED';
+        if (pagos.get(r.id)?.partes.some((x) => x.status === 'PAID' && x.paidBy === YO.id)) {
+          avisar('BOOKING_RELEASED', r, 'No llegó la otra mitad', `Se liberó el turno de ${cuando(r)}. Te devolvemos lo que pagaste.`, '/?ver=mis');
+        }
         reintegrar(r, 'FALTO_EL_OTRO_PAGO');
         const oferta = [...esperas.values()].find((e) => e.offeredBookingId === r.id && e.status === 'OFFERED');
         if (oferta) oferta.status = 'EXPIRED';
         ofrecer(r.courtId, r.startAt, r.endAt, r.price);
+      }
+    }
+    for (const r of reservas.values()) {
+      const falta = Date.parse(r.startAt) - ahora;
+      if (r.status === 'CONFIRMED' && falta > 0 && falta <= 120 * MIN) {
+        avisar('BOOKING_REMINDER', r, 'Hoy se juega', `Tu turno es ${cuando(r)} en ${donde(r)}. ¡Buen partido!`, '/?ver=mis');
       }
     }
     for (const [clave, a] of ajenas) {
@@ -267,6 +297,9 @@ export function crearDemo({
         startAt: r.startAt, endAt: r.endAt, amount: p.partes[1].amount, holdExpiresAt: r.holdExpiresAt,
         state: vivo(r) ? 'OPEN' : 'EXPIRED',
       });
+    }
+    if (url === '/me/notifications' || url.startsWith('/me/notifications?')) {
+      return esperar({ items: bandeja.map(({ clave, ...a }) => ({ ...a })), unread: bandeja.filter((a) => !a.readAt).length });
     }
     if (url === '/waitlist/mine') {
       return esperar([...esperas.values()].map(vistaEspera).sort((a, b) => a.startAt.localeCompare(b.startAt)));
@@ -389,6 +422,21 @@ export function crearDemo({
     if ((m = url.match(/^\/split-invites\/([^/]+)\/join$/))) {
       return esperar(error('ES_TU_RESERVA', 'En la demo vos sos quien reservó: este link es para tu rival.'));
     }
+    if (url === '/me/notifications/read') {
+      const ids = body?.ids?.length ? new Set(body.ids) : null;
+      let leidos = 0;
+      for (const a of bandeja) {
+        if (!a.readAt && (!ids || ids.has(a.id))) {
+          a.readAt = new Date(ahora).toISOString();
+          leidos += 1;
+        }
+      }
+      return esperar({ read: leidos });
+    }
+    if (url === '/me/devices') {
+      dispositivos.add(body?.token);
+      return esperar({ id: `demo-${dispositivos.size}` });
+    }
     if ((m = url.match(/^\/test-payments\/([^/]+)$/))) {
       const i = intentos.get(m[1]);
       if (!i) return esperar(error('LINK_INEXISTENTE', 'Ese link de pago no existe.', 404));
@@ -400,8 +448,12 @@ export function crearDemo({
     return esperar(error('ERROR', 'Ruta desconocida', 404));
   }
 
-  function del(url) {
+  function del(url, body) {
     procesar();
+    if (url === '/me/devices') {
+      dispositivos.delete(body?.token);
+      return esperar(null);
+    }
     const m = url.match(/^\/waitlist\/([^/]+)$/);
     const e = m && esperas.get(m[1]);
     if (!e) return esperar(error('NO_ENCONTRADA', 'No encontramos ese lugar en la lista de espera.', 404));

@@ -55,6 +55,29 @@ jobs:
       - name: Dependencias vulnerables (frena con una crítica en lo que llega al navegador)
         run: npm audit --omit=dev --audit-level=critical
 
+  functions:
+    name: Functions y reglas de Firestore (emulador)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci --no-audit --no-fund
+      - name: Armado del push (sin emulador)
+        run: npm test
+      - name: Envío del push y reglas de Firestore (emulador de Firestore)
+        run: npm run test:emulador
+
   dependency-review:
     name: Revisión de dependencias nuevas
     if: github.event_name == 'pull_request'
