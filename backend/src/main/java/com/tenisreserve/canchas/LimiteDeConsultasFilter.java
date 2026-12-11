@@ -42,7 +42,8 @@ public class LimiteDeConsultasFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String ruta = request.getRequestURI();
-        return !"GET".equals(request.getMethod())
+        // HEAD también: Spring MVC lo atiende con el mismo @GetMapping y consulta la base.
+        return !("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))
                 || !(ruta.equals("/api/clubs") || ruta.startsWith("/api/clubs/") || ruta.startsWith("/api/courts/"));
     }
 

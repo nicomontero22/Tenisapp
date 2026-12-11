@@ -79,6 +79,21 @@ class LimiteDeConsultasTest extends PruebaIntegracion {
     }
 
     @Test
+    @DisplayName("HEAD cuenta para el límite igual que GET")
+    void headTambienCuenta() throws Exception {
+        String ip = ipAlAzar();
+        boolean frenado = false;
+        for (int i = 0; i <= 2 * (limite + 1) && !frenado; i++) {
+            frenado = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head("/api/clubs")
+                    .with(r -> {
+                        r.setRemoteAddr(ip);
+                        return r;
+                    })).andReturn().getResponse().getStatus() == 429;
+        }
+        org.assertj.core.api.Assertions.assertThat(frenado).isTrue();
+    }
+
+    @Test
     @DisplayName("El resto de /api no cuenta para el límite de consultas")
     void otrasRutasNoCuentan() throws Exception {
         String ip = ipAlAzar();

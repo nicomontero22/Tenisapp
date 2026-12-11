@@ -3,6 +3,7 @@ package com.tenisreserve.canchas;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -37,8 +38,13 @@ final class CalculoDeTurnos {
             int desde = franja.inicio().toSecondOfDay() / 60;
             int hasta = franja.fin().toSecondOfDay() / 60;
             for (int m = desde; m + franja.duracionMinutos() <= hasta; m += franja.duracionMinutos()) {
-                // La hora local del club se pasa a UTC con su zona horaria (contempla cambios de horario).
-                Instant inicio = fecha.atTime(LocalTime.ofSecondOfDay(m * 60L)).atZone(zona).toInstant();
+                // La hora local del club se pasa a UTC con su zona horaria. Si esa hora no existe
+                // (salto del horario de verano), el turno no se ofrece.
+                LocalDateTime local = fecha.atTime(LocalTime.ofSecondOfDay(m * 60L));
+                if (zona.getRules().getValidOffsets(local).isEmpty()) {
+                    continue;
+                }
+                Instant inicio = local.atZone(zona).toInstant();
                 Instant fin = inicio.plusSeconds(franja.duracionMinutos() * 60L);
                 turnos.add(new Turno(inicio, fin, franja.duracionMinutos(), franja.precio(),
                         estado(inicio, fin, reservas, bloqueos, ahora)));

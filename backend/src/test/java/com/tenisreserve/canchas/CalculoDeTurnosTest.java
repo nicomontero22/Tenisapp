@@ -100,6 +100,16 @@ class CalculoDeTurnosTest {
     }
 
     @Test
+    @DisplayName("En el salto del horario de verano, la hora que no existe no da turno ni duplicados")
+    void saltoDeHorarioDeVerano() {
+        // Madrid, 28 de marzo de 2027: de 2:00 se pasa a 3:00, así que las 2:00 no existen.
+        List<Turno> turnos = CalculoDeTurnos.calcular(LocalDate.of(2027, 3, 28), ZoneId.of("Europe/Madrid"),
+                List.of(franja("01:00", "04:00", 60)), List.of(), List.of(), ANTES);
+        assertThat(turnos).extracting(Turno::startAt).containsExactly(
+                Instant.parse("2027-03-28T00:00:00Z"), Instant.parse("2027-03-28T01:00:00Z"));
+    }
+
+    @Test
     @DisplayName("Sin franjas para ese día no hay turnos")
     void sinFranjas() {
         assertThat(CalculoDeTurnos.calcular(LUNES, ARG, List.of(), List.of(), List.of(), ANTES)).isEmpty();
