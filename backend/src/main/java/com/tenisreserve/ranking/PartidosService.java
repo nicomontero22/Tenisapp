@@ -131,7 +131,8 @@ public class PartidosService {
         UUID yo = usuario(uid);
         Fila fila = pendienteDelRival(yo, partidoId);
         // Bloquea a los dos jugadores siempre en el mismo orden: dos confirmaciones de la misma pareja
-        // van de a una (el tope semanal no se pasa) y no hay abrazo mortal.
+        // van de a una (el tope semanal no se pasa) y no hay abrazo mortal. (Este orden es el de Java;
+        // el de PostgreSQL para uuid es otro, por eso la consulta del tope compara con LEAST/GREATEST.)
         UUID primero = fila.playerA().compareTo(fila.playerB()) < 0 ? fila.playerA() : fila.playerB();
         UUID segundo = primero.equals(fila.playerA()) ? fila.playerB() : fila.playerA();
         int eloPrimero = bloquearElo(primero);
@@ -141,7 +142,8 @@ public class PartidosService {
         int rankeadosEstaSemana = jdbc.sql("""
                 SELECT count(*) FROM matches
                 WHERE status = 'CONFIRMED' AND ranked
-                  AND LEAST(player_a_id, player_b_id) = :x AND GREATEST(player_a_id, player_b_id) = :y
+                  AND LEAST(player_a_id, player_b_id) = LEAST(CAST(:x AS uuid), CAST(:y AS uuid))
+                  AND GREATEST(player_a_id, player_b_id) = GREATEST(CAST(:x AS uuid), CAST(:y AS uuid))
                   AND confirmed_at > :desde
                 """).param("x", primero).param("y", segundo).param("desde", utc(ahora.minus(Duration.ofDays(7))))
                 .query(Integer.class).single();
