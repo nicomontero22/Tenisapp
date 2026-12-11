@@ -24,6 +24,19 @@
 .pg-carta__monto small, .pg-carta > small { font-size: 11px; font-weight: 600; opacity: 0.7; }
 .rv-hoja .pg-soltar { color: var(--rv-tenue); text-decoration: underline; text-underline-offset: 3px; }
 
+/* Sin seña por puntaje alto: un pase con la puerta del alambrado abierta. */
+.rv-hoja .pg-carta--pase {
+  grid-column: 1 / -1; grid-template-columns: 112px 1fr; align-items: center; gap: 12px;
+  background: var(--rv-optico, #d8f34a); color: #10261f;
+  box-shadow: 0 16px 30px -18px rgba(120, 140, 20, 0.9), inset 0 0 0 1.5px rgba(16, 38, 31, 0.15);
+}
+.pg-pase__arte { height: 54px; margin: 0; }
+.pg-carta__arte .pg-pase__cancha { fill: #10261f; stroke: none; }
+.pg-carta__arte .pg-pase__lineas { stroke: #f2f5ec; stroke-opacity: 0.7; }
+.pg-carta__arte .pg-pase__puerta { stroke: #10261f; stroke-width: 1.6; stroke-dasharray: 1.6 1.4; stroke-opacity: 1; }
+.pg-carta--pase .is-pelota { fill: #f2f5ec; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9)); }
+.pg-pase__texto { display: grid; gap: 2px; }
+
 /* Seña: lo que se cobra online y lo que queda para el club. */
 .pg-sena {
   grid-column: 1 / -1; width: 100%; margin: 0; padding: 10px 14px; border-radius: 14px; text-align: left;
@@ -144,7 +157,10 @@
 @keyframes pg-brillo { 50% { filter: drop-shadow(0 0 1.4px rgba(216, 243, 74, 1)); } }
 @keyframes pg-rebote { 50% { transform: translateY(-4px); } }
 
-@media (max-width: 380px) { .pg-eleccion { grid-template-columns: 1fr; } }
+@media (max-width: 380px) {
+  .pg-eleccion { grid-template-columns: 1fr; }
+  .rv-hoja .pg-carta--pase { grid-template-columns: 84px 1fr; }
+}
 @media (prefers-reduced-motion: reduce) {
   .pg-ficha__onda, .pg-cancha__pelota, .pg-carta__arte .is-pelota, .pg-escenario__reloj { animation: none !important; }
 }

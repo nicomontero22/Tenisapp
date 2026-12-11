@@ -118,7 +118,11 @@ export function crearDemo({
       canCover: p.split && vivo(r) && rivalPendiente,
       refunds: p.refunds, testMode: true,
       // El club de la demo cobra el turno completo (100%): no hay saldo en el club.
-      onlineAmount: r.price, deposit: false, balanceAtClub: 0,
+      // y exime de la seña a quien tiene buen puntaje (el jugador de la demo lo tiene).
+      onlineAmount: p.sinSena ? 0 : r.price, deposit: false, balanceAtClub: p.sinSena ? r.price : 0,
+      canWaiveDeposit: !p.split && !p.sinSena && vivo(r) && p.partes.every((x) => x.status === 'PENDING'),
+      depositWaived: !!p.sinSena,
+      ...(p.sinSena ? { shares: [] } : {}),
     };
   }
 
@@ -335,6 +339,18 @@ export function crearDemo({
       r.holdExpiresAt = new Date(ahora + 10 * MIN).toISOString();
       e.status = 'ACCEPTED';
       return esperar(vista(r));
+    }
+    if ((m = url.match(/^\/bookings\/([^/]+)\/waive-deposit$/))) {
+      const r = reservas.get(m[1]);
+      if (!r) return esperar(error('NO_ENCONTRADA', 'No encontramos esa reserva.', 404));
+      const p = pagoDe(r);
+      if (!p.sinSena) {
+        if (!vivo(r)) return esperar(error('HOLD_VENCIDO', 'Se venció el tiempo para pagar y el turno se liberó.'));
+        if (p.split) return esperar(error('RESERVA_DIVIDIDA', 'Esta reserva está dividida: cada uno paga su parte.'));
+        p.sinSena = true;
+        r.status = 'CONFIRMED';
+      }
+      return esperar(vistaPago(r));
     }
     if ((m = url.match(/^\/bookings\/([^/]+)\/(checkout|split|cover)$/)) || (m = url.match(/^\/bookings\/([^/]+)\/players\/([^/]+)\/checkout$/))) {
       const r = reservas.get(m[1]);

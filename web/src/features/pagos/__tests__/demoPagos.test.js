@@ -27,6 +27,15 @@ describe('pagos en la demo (mismas reglas que PagosService)', () => {
     expect((await demo.get(`/bookings/${r.id}/payment`)).bookingStatus).toBe('CONFIRMED');
   });
 
+  test('sin seña por buen puntaje: confirma sin pagar online y todo queda para el club', async () => {
+    const { demo } = armar();
+    const r = await reservar(demo);
+    expect((await demo.get(`/bookings/${r.id}/payment`)).canWaiveDeposit).toBe(true);
+    const e = await demo.post(`/bookings/${r.id}/waive-deposit`);
+    expect(e).toMatchObject({ bookingStatus: 'CONFIRMED', depositWaived: true, onlineAmount: 0, balanceAtClub: r.price, canWaiveDeposit: false });
+    await expect(demo.post(`/bookings/${r.id}/checkout`)).rejects.toMatchObject({ codigo: 'YA_CONFIRMADA' });
+  });
+
   test('dividir: dos mitades que suman el precio, HOLD de 30 minutos y confirma con los dos pagos', async () => {
     const { demo, avanzar } = armar({ rivalSeSumaEn: 1000, rivalPagaEn: 2000 });
     const r = await reservar(demo);
