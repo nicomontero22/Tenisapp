@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
@@ -27,7 +28,15 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-            FirebaseAuthenticationConverter firebaseConverter) throws Exception {
+            FirebaseAuthenticationConverter firebaseConverter,
+            @Value("${app.app-check.exigir:false}") boolean exigirAppCheck,
+            @Value("${app.app-check.project-number:}") String numeroDeProyecto,
+            @Value("${app.app-check.rutas-libres:}") List<String> rutasLibres) throws Exception {
+        if (exigirAppCheck) {
+            // Fase 1: sin token de App Check válido, ningún pedido a /api llega a validar el usuario.
+            http.addFilterBefore(new AppCheckFilter(AppCheckFilter.decoderDeFirebase(numeroDeProyecto), rutasLibres),
+                    BearerTokenAuthenticationFilter.class);
+        }
         http
                 .csrf(csrf -> csrf.disable()) // API sin sesión ni cookies: el token viaja en el header
                 .cors(Customizer.withDefaults())
@@ -56,13 +65,31 @@ public class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origins}") List<String> allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowedOrigins(origenesPermitidos(allowedOrigins));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", AppCheckFilter.CABECERA));
         config.setAllowCredentials(false);
         config.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", config);
         return source;
+    }
+
+    /**
+     * CORS cerrado: solo orígenes exactos con esquema (https://tenisreserve.app). Un comodín o un
+     * valor vacío frena el arranque, para que nadie abra la API a cualquier sitio por error.
+     */
+    static List<String> origenesPermitidos(List<String> configurados) {
+        List<String> origenes = configurados == null ? List.of()
+                : configurados.stream().map(String::trim).filter(o -> !o.isEmpty()).toList();
+        if (origenes.isEmpty()) {
+            throw new IllegalStateException("CORS_ALLOWED_ORIGINS está vacío: poné el dominio del front");
+        }
+        for (String origen : origenes) {
+            if (origen.contains("*") || !origen.matches("^https?://[^/\\s]+$")) {
+                throw new IllegalStateException("CORS_ALLOWED_ORIGINS solo acepta orígenes exactos (https://dominio), no: " + origen);
+            }
+        }
+        return origenes;
     }
 }

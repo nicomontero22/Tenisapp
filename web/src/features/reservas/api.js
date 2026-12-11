@@ -19,6 +19,13 @@ export function configurarToken(fn) {
   obtenerToken = fn;
 }
 
+let obtenerAppCheck = null;
+
+/** El login registra acá el token de App Check, que viaja en X-Firebase-AppCheck. */
+export function configurarAppCheck(fn) {
+  obtenerAppCheck = fn;
+}
+
 
 /** Diferencia entre el reloj del servidor y el del dispositivo, para que el contador no mienta. */
 let desfase = 0;
@@ -32,6 +39,8 @@ function crearHttp() {
     const token = obtenerToken ? await obtenerToken() : null;
     if (!token) throw new ErrorDeReserva('SIN_SESION', 'Entrá con tu cuenta para ver y reservar turnos.', 401);
     config.headers.Authorization = `Bearer ${token}`;
+    const appCheck = obtenerAppCheck ? await obtenerAppCheck() : null;
+    if (appCheck) config.headers['X-Firebase-AppCheck'] = appCheck;
     return config;
   });
   http.interceptors.response.use(

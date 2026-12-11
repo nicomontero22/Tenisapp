@@ -74,7 +74,14 @@ app:
     revisar-mitades-cada: 30s
     max-dispositivos-por-usuario: 10
   cors:
+    # Orígenes exactos separados por coma (https://dominio). Sin comodines: el arranque los rechaza.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  # Fase 1: App Check. En producción va en true; necesita el NÚMERO de proyecto de Firebase.
+  app-check:
+    exigir: ${APP_CHECK_EXIGIR:false}
+    project-number: ${FIREBASE_PROJECT_NUMBER:}
+    # Rutas que no vienen de nuestra web y se validan por su cuenta (firma de Mercado Pago).
+    rutas-libres: /api/webhooks/**
   # Se usan desde la Fase 1 (login) y la Fase 4 (pagos). Valores reales solo por entorno.
   firebase:
     project-id: ${FIREBASE_PROJECT_ID:}

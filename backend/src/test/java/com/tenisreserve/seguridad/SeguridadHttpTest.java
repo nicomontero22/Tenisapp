@@ -181,6 +181,17 @@ class SeguridadHttpTest extends PruebaIntegracion {
     }
 
     @Test
+    @DisplayName("CORS: el preflight acepta la cabecera de App Check desde el origen propio")
+    void corsPreflightAceptaAppCheck() throws Exception {
+        mvc.perform(options("/api/me")
+                        .header(HttpHeaders.ORIGIN, ORIGEN_PROPIO)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "PUT")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization, Content-Type, X-Firebase-AppCheck"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, ORIGEN_PROPIO));
+    }
+
+    @Test
     @DisplayName("CORS: un preflight desde https://evil.example se rechaza")
     void corsPreflightDesdeOrigenAjenoSeRechaza() throws Exception {
         mvc.perform(options("/api/x")
