@@ -15,7 +15,8 @@ REGION=southamerica-east1
 gcloud config set project "$PROYECTO"
 gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com \
   artifactregistry.googleapis.com iamcredentials.googleapis.com monitoring.googleapis.com \
-  identitytoolkit.googleapis.com firestore.googleapis.com cloudfunctions.googleapis.com
+  identitytoolkit.googleapis.com firestore.googleapis.com cloudfunctions.googleapis.com \
+  servicenetworking.googleapis.com cloudbuild.googleapis.com eventarc.googleapis.com
 gcloud artifacts repositories create tenisreserve --repository-format=docker --location="$REGION"
 ```
 
@@ -84,6 +85,10 @@ for rol in roles/run.admin roles/artifactregistry.writer roles/firebase.admin ro
   gcloud projects add-iam-policy-binding "$PROYECTO" --member="serviceAccount:$DEPLOY" --role="$rol"
 done
 gcloud iam service-accounts add-iam-policy-binding "$API" --member="serviceAccount:$DEPLOY" --role=roles/iam.serviceAccountUser
+# Las Functions v2 corren con la cuenta de cómputo por defecto: el deploy también tiene que poder usarla.
+NUMERO=$(gcloud projects describe "$PROYECTO" --format='value(projectNumber)')
+gcloud iam service-accounts add-iam-policy-binding "$NUMERO-compute@developer.gserviceaccount.com" \
+  --member="serviceAccount:$DEPLOY" --role=roles/iam.serviceAccountUser
 
 # GitHub entra solo desde este repo y solo desde main.
 gcloud iam workload-identity-pools create github --location=global
@@ -91,7 +96,6 @@ gcloud iam workload-identity-pools providers create-oidc repo --location=global 
   --issuer-uri=https://token.actions.githubusercontent.com \
   --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
   --attribute-condition="assertion.repository=='nicomontero22/Tenisapp' && assertion.ref=='refs/heads/main'"
-NUMERO=$(gcloud projects describe "$PROYECTO" --format='value(projectNumber)')
 gcloud iam service-accounts add-iam-policy-binding "$DEPLOY" --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/$NUMERO/locations/global/workloadIdentityPools/github/attribute.repository/nicomontero22/Tenisapp"
 echo "projects/$NUMERO/locations/global/workloadIdentityPools/github/providers/repo"   # GCP_WIF_PROVIDER
@@ -148,6 +152,8 @@ Los logs del backend no llevan tokens, emails ni teléfonos (se revisó en la Fa
 
 ## 9. Antes de abrir
 
+- [ ] Mergeados los PR del panel del club (14, 15 y 20): ahí vive la regla del backend que rechaza en `/api/club-admin/**` un token sin segundo factor (`ADMIN_EXIGIR_DOBLE_VERIFICACION`). Sin ellos esa variable no hace nada.
+- [ ] 👤 Verificación en dos pasos (TOTP) activada en Identity Platform y el encargado del club enrolado desde el panel.
 - [ ] 👤 Textos legales completos (razón social, CUIT, contacto) en `web/src/sesion/Legal.jsx` y revisados.
 - [ ] 👤 Base inscripta ante la AAIP (Registro Nacional de Bases de Datos) y el número en la política de privacidad.
 - [ ] Escaneo OWASP ZAP (Actions → **Escaneo OWASP ZAP**) contra la web y la API, sin hallazgos altos.
