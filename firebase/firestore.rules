@@ -1,0 +1,20 @@
+rules_version = '2';
+// Firestore solo refleja lo que decide Spring Boot. Ningún cliente escribe; cada usuario lee
+// únicamente sus propios documentos (ownerUid = uid de su token de Firebase).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    // Fase 3: estado en vivo de una reserva (HOLD, CONFIRMED, EXPIRED, CANCELLED).
+    match /bookings/{bookingId} {
+      allow get: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow list, write: if false;
+    }
+    // Fase 3: oferta de la lista de espera (se liberó tu turno, tenés hasta offeredUntil).
+    match /waitlist/{entryId} {
+      allow get: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+      allow list, write: if false;
+    }
+  }
+}

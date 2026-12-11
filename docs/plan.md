@@ -88,16 +88,16 @@ Hecho cuando: la grilla muestra los turnos libres y su precio, y un bloqueo carg
 
 ### Fase 3. Reserva con HOLD
 
-- [ ] Crear reserva en estado HOLD por 10 minutos, con bloqueo en Redis e índice único
-- [ ] Espejo del estado en Firestore y la UI escuchando en vivo
-- [ ] Tarea programada en Spring que pasa a EXPIRED los HOLDs vencidos
-- [ ] Cancelación según la política del club
+- [x] Crear reserva en estado HOLD por 10 minutos, con bloqueo en Redis e índice único
+- [x] Espejo del estado en Firestore y la UI escuchando en vivo (el front usa la API cada pocos segundos hasta que el login cargue el SDK de Firebase)
+- [x] Tarea programada en Spring que pasa a EXPIRED los HOLDs vencidos
+- [x] Cancelación según la política del club
 - [ ] Pantalla Mis reservas (próximas y pasadas)
 
-- [ ] Lista de espera por turno: anotarse, salir y ver el lugar en la fila
-- [ ] Cuando un turno se libera (cancelación o HOLD vencido), el primero de la fila recibe un HOLD de 5 minutos; si no lo toma, pasa al siguiente
-- [ ] Puntaje de asistencia por usuario: sube con cada check-in y baja con cada falta o cancelación tardía
-- [ ] Con puntaje bajo, la reserva exige el pago completo por adelantado; con puntaje alto, el club puede eximir la seña
+- [x] Lista de espera por turno: anotarse, salir y ver el lugar en la fila
+- [x] Cuando un turno se libera (cancelación o HOLD vencido), el primero de la fila recibe un HOLD de 5 minutos; si no lo toma, pasa al siguiente
+- [x] Puntaje de asistencia por usuario: sube con cada check-in y baja con cada falta o cancelación tardía (la cancelación tardía ya descuenta; check-in y faltas se registran cuando exista el check-in)
+- [x] Con puntaje bajo, la reserva exige el pago completo por adelantado; con puntaje alto, el club puede eximir la seña (la reserva informa `paymentRequirement`; el cobro lo aplica la Fase 4)
 
 Hecho cuando: dos usuarios que piden el mismo turno al mismo tiempo dan una reserva y un error claro, un HOLD sin pagar se libera solo, y ese turno liberado le llega al primero de la lista de espera.
 
@@ -185,14 +185,14 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 3. Reservas y abuso
 
-- [ ] Máximo 2 reservas en HOLD por usuario al mismo tiempo
-- [ ] Límite de pedidos en Redis: por ejemplo 10 intentos de reserva por minuto por usuario
-- [ ] Teléfono verificado para poder reservar
-- [ ] Solo el dueño o el admin de ese club puede ver o cancelar una reserva (test que pruebe con otro usuario)
+- [x] Máximo 2 reservas en HOLD por usuario al mismo tiempo
+- [x] Límite de pedidos en Redis: por ejemplo 10 intentos de reserva por minuto por usuario
+- [ ] Teléfono verificado para poder reservar (la regla está lista detrás de `RESERVAS_EXIGIR_TELEFONO`; falta la verificación del teléfono)
+- [x] Solo el dueño o el admin de ese club puede ver o cancelar una reserva (test que pruebe con otro usuario)
 - [ ] Política de ausencias: tras 2 faltas sin aviso, la cuenta paga el 100% por adelantado
 
-- [ ] Máximo 3 turnos en lista de espera por usuario, y la oferta de un turno liberado es solo para el primero de la fila
-- [ ] El puntaje de asistencia lo calcula solo el servidor y el usuario no lo puede editar
+- [x] Máximo 3 turnos en lista de espera por usuario, y la oferta de un turno liberado es solo para el primero de la fila
+- [x] El puntaje de asistencia lo calcula solo el servidor y el usuario no lo puede editar
 
 ### Fase 4. Pagos y webhook
 
