@@ -110,3 +110,28 @@ describe('la bandeja', () => {
     jest.useRealTimers();
   });
 });
+
+describe('useBandeja', () => {
+  test('el contador usa el total de no leídos del servidor, aunque haya avisos fuera de la página', async () => {
+    const { api } = require('../../reservas/api');
+    const { useBandeja } = require('../useBandeja');
+    const espia = jest.spyOn(api, 'bandeja').mockResolvedValue({
+      items: [{ id: 'n1', kind: 'BOOKING_CONFIRMED', title: 't', body: 'b', link: '/?ver=mis', createdAt: new Date().toISOString(), readAt: null }],
+      unread: 7,
+    });
+    jest.spyOn(api, 'marcarLeidos').mockResolvedValue({ read: 1 });
+    let ultimo;
+    function Sonda() {
+      ultimo = useBandeja({ cadaMs: 60000 });
+      return null;
+    }
+    render(<Sonda />);
+    await act(async () => {});
+    expect(ultimo.unread).toBe(7);
+    await act(async () => { await ultimo.marcarLeidos(['n1']); });
+    expect(ultimo.unread).toBe(6);
+    await act(async () => { await ultimo.marcarLeidos(null); });
+    expect(ultimo.unread).toBe(0);
+    espia.mockRestore();
+  });
+});

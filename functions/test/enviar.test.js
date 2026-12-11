@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const { enviarAviso, limpiar, ENVIOS, PRUEBA } = require('../src/enviar');
+const { enviarAviso, limpiar, ReintentarEnvio, ENVIOS, PRUEBA } = require('../src/enviar');
 
 assert.ok(process.env.FIRESTORE_EMULATOR_HOST, 'Correr con npm run test:emulador');
 initializeApp({ projectId: 'demo-tenisreserve' });
@@ -50,9 +50,22 @@ test('si FCM falla del todo, la marca se suelta para que el reintento lo vuelva 
   const roto = { async sendEachForMulticast() { throw new Error('FCM caído'); } };
   const aviso = { kind: 'BOOKING_REMINDER', link: '/?ver=mis' };
   await assert.rejects(enviarAviso({ db, messaging: roto, uid, avisoId: 'av-falla', aviso, log: silencio }));
-  assert.equal((await db.doc(`${ENVIOS}/av-falla`).get()).exists, false);
+  assert.equal((await db.doc(`${ENVIOS}/av-falla`).get()).get('completo'), false);
   const fcm = fcmDeMentira();
   assert.equal(await enviarAviso({ db, messaging: fcm, uid, avisoId: 'av-falla', aviso, log: silencio }), 'enviado');
+});
+
+test('un error pasajero en un dispositivo se reintenta solo para ese dispositivo', async () => {
+  const uid = `u-pasajero-${Date.now()}`;
+  await conDispositivos(uid, ['ok', 'tambalea']);
+  const aviso = { kind: 'BOOKING_CONFIRMED', link: '/?ver=mis' };
+  const primero = fcmDeMentira({ tambalea: 'messaging/internal-error' });
+  await assert.rejects(enviarAviso({ db, messaging: primero, uid, avisoId: 'av-pasajero', aviso, log: silencio }), ReintentarEnvio);
+  const segundo = fcmDeMentira();
+  assert.equal(await enviarAviso({ db, messaging: segundo, uid, avisoId: 'av-pasajero', aviso, log: silencio }), 'enviado');
+  assert.deepEqual(segundo.enviados[0].tokens, ['tambalea']);
+  assert.equal(await enviarAviso({ db, messaging: segundo, uid, avisoId: 'av-pasajero', aviso, log: silencio }), 'repetido');
+  assert.equal(segundo.enviados.length, 1);
 });
 
 test('lista de espera: se manda mientras dura la oferta y no después', async () => {

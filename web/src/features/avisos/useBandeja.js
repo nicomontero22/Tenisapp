@@ -28,19 +28,21 @@ export function useBandeja({ cadaMs = 8000, alLlegar } = {}) {
   const alLlegarRef = useRef(alLlegar);
   alLlegarRef.current = alLlegar;
 
-  const aplicar = useCallback((items) => {
+  // `sinLeerTotal`: lo que cuenta el servidor, que incluye avisos viejos fuera de la página.
+  const aplicar = useCallback((items, sinLeerTotal = null) => {
     const lista = items.map(normalizar).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     if (vistos.current) {
       lista.filter((a) => !vistos.current.has(a.id) && !a.readAt).reverse().forEach((a) => alLlegarRef.current?.(a));
     }
     vistos.current = new Set(lista.map((a) => a.id));
-    setEstado({ items: lista, unread: lista.filter((a) => !a.readAt).length, cargando: false, error: null });
+    const sinLeer = lista.filter((a) => !a.readAt).length;
+    setEstado({ items: lista, unread: Math.max(sinLeer, sinLeerTotal ?? 0), cargando: false, error: null });
   }, []);
 
   const recargar = useCallback(async () => {
     try {
       const b = await api.bandeja();
-      aplicar(b?.items || []);
+      aplicar(b?.items || [], typeof b?.unread === 'number' ? b.unread : null);
     } catch (e) {
       setEstado((s) => ({ ...s, cargando: false, error: e }));
     }
@@ -64,7 +66,8 @@ export function useBandeja({ cadaMs = 8000, alLlegar } = {}) {
     // Optimista: se ve leído al instante; el servidor lo confirma (y Firestore lo refleja).
     setEstado((s) => {
       const items = s.items.map((a) => (!a.readAt && (todos || ids.includes(a.id)) ? { ...a, readAt: ahora } : a));
-      return { ...s, items, unread: items.filter((a) => !a.readAt).length };
+      const marcados = s.items.filter((a) => !a.readAt).length - items.filter((a) => !a.readAt).length;
+      return { ...s, items, unread: todos ? 0 : Math.max(0, s.unread - marcados) };
     });
     try {
       await api.marcarLeidos(todos ? null : ids);
