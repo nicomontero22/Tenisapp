@@ -58,12 +58,14 @@ public class ListaDeEsperaService {
     private final Duration duracionOferta;
     private final Duration duracionHold;
     private final int maxPorUsuario;
+    private final int maxHolds;
 
     public ListaDeEsperaService(JdbcClient jdbc, Clock reloj, Apoyo apoyo, LimiteDeReservas limite,
             EspejoEnVivo espejo, ConsultaDeReservas consulta,
             @Value("${app.lista-de-espera.duracion-oferta:5m}") Duration duracionOferta,
             @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
-            @Value("${app.lista-de-espera.max-por-usuario:3}") int maxPorUsuario) {
+            @Value("${app.lista-de-espera.max-por-usuario:3}") int maxPorUsuario,
+            @Value("${app.reservas.max-holds-por-usuario:2}") int maxHolds) {
         this.jdbc = jdbc;
         this.reloj = reloj;
         this.apoyo = apoyo;
@@ -73,6 +75,7 @@ public class ListaDeEsperaService {
         this.duracionOferta = duracionOferta;
         this.duracionHold = duracionHold;
         this.maxPorUsuario = maxPorUsuario;
+        this.maxHolds = maxHolds;
     }
 
     @Transactional
@@ -195,8 +198,10 @@ public class ListaDeEsperaService {
     }
 
     /**
-     * Un turno quedó libre: si hay fila, el primero que espera recibe un HOLD corto. No hace nada si el
-     * turno ya empezó, si ya hay una oferta viva o si alguien lo volvió a tomar.
+     * Un turno quedó libre: si hay fila, el primero que espera recibe un HOLD corto. La oferta cuenta
+     * para el máximo de HOLD: si ese jugador ya tiene el máximo sin pagar, pasa al siguiente (y él
+     * conserva su lugar para la próxima). No hace nada si el turno ya empezó, si ya hay una oferta
+     * viva o si alguien lo volvió a tomar.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void ofrecerTurnoLiberado(UUID canchaId, Instant inicio, Instant fin, BigDecimal precio) {
@@ -222,8 +227,11 @@ public class ListaDeEsperaService {
         Optional<Siguiente> siguiente = jdbc.sql("""
                 SELECT w.id, w.user_id FROM waitlist_entries w JOIN users u ON u.id = w.user_id
                 WHERE w.court_id = :c AND w.start_at = :inicio AND w.status = 'WAITING' AND u.deleted_at IS NULL
+                  AND (SELECT count(*) FROM bookings b
+                       WHERE b.user_id = w.user_id AND b.status = 'HOLD' AND b.hold_expires_at > :ahora) < :max
                 ORDER BY w.position LIMIT 1 FOR UPDATE OF w
-                """).param("c", canchaId).param("inicio", utc(inicio)).query(Siguiente.class).optional();
+                """).param("c", canchaId).param("inicio", utc(inicio)).param("ahora", utc(ahora))
+                .param("max", maxHolds).query(Siguiente.class).optional();
         if (siguiente.isEmpty()) {
             return;
         }

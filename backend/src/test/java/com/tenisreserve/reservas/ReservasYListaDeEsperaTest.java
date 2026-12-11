@@ -369,6 +369,25 @@ class ReservasYListaDeEsperaTest extends PruebaIntegracion {
     }
 
     @Test
+    @DisplayName("La oferta cuenta para el máximo de 2 HOLD: si el primero ya tiene 2, pasa al siguiente")
+    void ofertaCuentaParaElMaximoDeHolds() throws Exception {
+        String a = nuevoUid();
+        String b = nuevoUid();
+        String c = nuevoUid();
+        String holdA = id(reservar(a, turno(11)).andExpect(status().isCreated()));
+        anotarse(b, turno(11)).andExpect(status().isCreated());
+        anotarse(c, turno(11)).andExpect(status().isCreated());
+        // B toma otros dos turnos sin pagar: ya tiene el máximo.
+        reservar(b, turno(8)).andExpect(status().isCreated());
+        reservar(b, turno(9)).andExpect(status().isCreated());
+
+        pedir(a, post("/api/bookings/" + holdA + "/cancel")).andExpect(status().isOk());
+        pedir(b, get("/api/waitlist/mine")).andExpect(jsonPath("$[0].status", is("WAITING")))
+                .andExpect(jsonPath("$[0].position", is(1)));
+        pedir(c, get("/api/waitlist/mine")).andExpect(jsonPath("$[0].status", is("OFFERED")));
+    }
+
+    @Test
     @DisplayName("Cancelar libera el turno y se ofrece enseguida al primero de la fila")
     void cancelarOfreceAlPrimero() throws Exception {
         String a = nuevoUid();
