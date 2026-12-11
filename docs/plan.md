@@ -103,15 +103,17 @@ Hecho cuando: dos usuarios que piden el mismo turno al mismo tiempo dan una rese
 
 ### Fase 4. Pagos con Mercado Pago
 
-- [ ] Crear la preferencia de Checkout Pro desde un HOLD
-- [ ] Webhook en Spring que valida la firma, consulta el pago y es idempotente
-- [ ] Pago aprobado pasa la reserva a CONFIRMED; rechazado o vencido la libera
+- [x] Crear la preferencia de Checkout Pro desde un HOLD
+- [x] Webhook en Spring que valida la firma, consulta el pago y es idempotente
+- [x] Pago aprobado pasa la reserva a CONFIRMED; rechazado o vencido la libera (un rechazado deja reintentar hasta que vence el HOLD)
 - [ ] Pantallas de resultado: aprobado, pendiente, rechazado
-- [ ] Reintegro al cancelar dentro del plazo
+- [x] Reintegro al cancelar dentro del plazo
+- [x] Seña por club: cada club define el porcentaje que se cobra online, el resto se paga en el club y la seña no se reintegra si cancela el jugador (puntaje bajo: paga el turno completo)
+- [x] Con puntaje alto, si el club lo habilita, se reserva sin seña: confirma sin pagar online y paga todo en el club
 
 - [ ] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
-- [ ] Cada jugador recibe su propio link de Checkout Pro por su parte; para dividir, el HOLD dura 30 minutos en vez de 10
-- [ ] La reserva se confirma cuando entran los dos pagos; si uno no paga a tiempo, se reintegra al que pagó y se libera el turno
+- [x] Cada jugador recibe su propio link de Checkout Pro por su parte; para dividir, el HOLD dura 30 minutos en vez de 10
+- [x] La reserva se confirma cuando entran los dos pagos; si uno no paga a tiempo, se reintegra al que pagó y se libera el turno
 - [ ] Quien reservó puede pagar la mitad que falta para no perder el turno
 
 Hecho cuando: en sandbox, un pago aprobado confirma la reserva en vivo, un webhook repetido no duplica nada, y una reserva dividida se confirma solo con los dos pagos o se reintegra sola si falta uno.
@@ -196,15 +198,15 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 4. Pagos y webhook
 
-- [ ] El precio lo calcula el servidor; el monto que manda el cliente se ignora
-- [ ] El webhook valida la firma de Mercado Pago con la clave secreta y rechaza avisos viejos
-- [ ] Antes de confirmar, Spring consulta el pago a la API de Mercado Pago y compara monto, moneda y referencia de la reserva
-- [ ] Cada pago se procesa una sola vez (mp_payment_id único)
-- [ ] Los datos de tarjeta nunca pasan por nuestros servidores (Checkout Pro)
-- [ ] Todo reintegro queda registrado con quién lo pidió y cuándo
+- [x] El precio lo calcula el servidor; el monto que manda el cliente se ignora
+- [x] El webhook valida la firma de Mercado Pago con la clave secreta y rechaza avisos viejos
+- [x] Antes de confirmar, Spring consulta el pago a la API de Mercado Pago y compara monto, moneda y referencia de la reserva
+- [x] Cada pago se procesa una sola vez (mp_payment_id único)
+- [x] Los datos de tarjeta nunca pasan por nuestros servidores (Checkout Pro)
+- [x] Todo reintegro queda registrado con quién lo pidió y cuándo
 
-- [ ] En un pago dividido, cada link queda atado a un jugador y a su monto; nadie puede pagar ni ver el link de otro
-- [ ] La suma de las partes es igual al precio de la reserva, calculada en el servidor
+- [x] En un pago dividido, cada link queda atado a un jugador y a su monto; nadie puede pagar ni ver el link de otro
+- [x] La suma de las partes es igual al precio de la reserva, calculada en el servidor
 
 ### Fase 5. Avisos
 

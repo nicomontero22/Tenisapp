@@ -4,7 +4,7 @@ App para reservar canchas de tenis: reservas con HOLD, pagos con Mercado Pago, a
 El plan completo, por fases y con su lista de seguridad, está en `docs/plan.md`.
 
 ## Estructura
-- `backend/`: API Spring Boot 4 (Java 21), PostgreSQL + Flyway, Redis, Spring Security. Fuente de verdad.
+- `backend/`: API Spring Boot 4 (Java 25), PostgreSQL + Flyway, Redis, Spring Security. Fuente de verdad.
 - `web/`: front React 18 (Create React App + MUI).
 - `functions/`: Cloud Functions de Firebase; se crea en la Fase 5.
 - `docker-compose.yml`: entorno local completo.
