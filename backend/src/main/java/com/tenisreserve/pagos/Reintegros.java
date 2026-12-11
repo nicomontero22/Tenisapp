@@ -4,6 +4,7 @@ import static com.tenisreserve.pagos.PagosService.utc;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,15 +46,21 @@ public class Reintegros {
     private final Clock reloj;
     private final TransactionTemplate tx;
     private final PasarelaDePagos pasarela;
-    private final int maxIntentos;
+    private final Duration esperaMaxima;
 
     public Reintegros(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, PasarelaDePagos pasarela,
-            @Value("${app.pagos.max-intentos-reintegro:20}") int maxIntentos) {
+            @Value("${app.pagos.espera-maxima-entre-reintentos:1h}") Duration esperaMaxima) {
         this.jdbc = jdbc;
         this.reloj = reloj;
         this.tx = tx;
         this.pasarela = pasarela;
-        this.maxIntentos = maxIntentos;
+        this.esperaMaxima = esperaMaxima;
+    }
+
+    /** Espera antes del intento n+1: 30 s, 1 min, 2 min... hasta el máximo. Nunca se deja de intentar. */
+    Duration espera(int intentosFallidos) {
+        Duration d = Duration.ofSeconds(30L << Math.min(intentosFallidos, 20));
+        return d.compareTo(esperaMaxima) > 0 ? esperaMaxima : d;
     }
 
     /**
@@ -91,7 +98,8 @@ public class Reintegros {
         }
     }
 
-    private record Pendiente(UUID id, String mpPaymentId, BigDecimal amount, UUID shareId, UUID bookingId) {
+    private record Pendiente(UUID id, String mpPaymentId, BigDecimal amount, UUID shareId, UUID bookingId,
+            int refundAttempts) {
     }
 
     /** Manda a Mercado Pago los reintegros en cola. Devuelve cuántos quedaron hechos. */
@@ -99,9 +107,10 @@ public class Reintegros {
             initialDelayString = "${app.pagos.enviar-reintegros-cada:15s}")
     public int enviarPendientes() {
         List<UUID> ids = jdbc.sql("""
-                SELECT id FROM payments WHERE status = 'REFUND_PENDING' AND refund_attempts < :max
+                SELECT id FROM payments WHERE status = 'REFUND_PENDING'
+                  AND (refund_next_attempt_at IS NULL OR refund_next_attempt_at <= :ahora)
                 ORDER BY refund_requested_at LIMIT 20
-                """).param("max", maxIntentos).query(UUID.class).list();
+                """).param("ahora", utc(reloj.instant())).query(UUID.class).list();
         int hechos = 0;
         for (UUID id : ids) {
             Boolean ok = tx.execute(estado -> enviar(id));
@@ -114,7 +123,7 @@ public class Reintegros {
 
     private boolean enviar(UUID id) {
         Optional<Pendiente> p = jdbc.sql("""
-                SELECT id, mp_payment_id, amount, share_id, booking_id FROM payments
+                SELECT id, mp_payment_id, amount, share_id, booking_id, refund_attempts FROM payments
                 WHERE id = :id AND status = 'REFUND_PENDING' FOR UPDATE SKIP LOCKED
                 """).param("id", id).query(Pendiente.class).optional();
         if (p.isEmpty()) {
@@ -124,8 +133,16 @@ public class Reintegros {
         try {
             reintegroId = pasarela.reintegrar(p.get().mpPaymentId(), p.get().amount(), "reintegro-" + id);
         } catch (RuntimeException e) {
-            log.warn("No se pudo reintegrar el pago {}: {}", id, e.getClass().getSimpleName());
-            jdbc.sql("UPDATE payments SET refund_attempts = refund_attempts + 1, updated_at = now() WHERE id = :id")
+            int fallidos = p.get().refundAttempts() + 1;
+            if (fallidos >= 10) {
+                log.error("El reintegro del pago {} lleva {} intentos fallidos: revisar Mercado Pago", id, fallidos);
+            } else {
+                log.warn("No se pudo reintegrar el pago {}: {}", id, e.getClass().getSimpleName());
+            }
+            jdbc.sql("""
+                    UPDATE payments SET refund_attempts = :n, refund_next_attempt_at = :prox, updated_at = now()
+                    WHERE id = :id
+                    """).param("n", fallidos).param("prox", utc(reloj.instant().plus(espera(fallidos))))
                     .param("id", id).update();
             return false;
         }

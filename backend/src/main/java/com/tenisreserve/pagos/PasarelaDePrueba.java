@@ -18,6 +18,7 @@ public class PasarelaDePrueba implements PasarelaDePagos {
     private final Map<String, PagoInformado> pagos = new ConcurrentHashMap<>();
     private final Map<String, String> reintegros = new ConcurrentHashMap<>();
     private final AtomicLong siguiente = new AtomicLong(90_000_000L);
+    private volatile boolean reintegrosCaidos = false;
 
     public PasarelaDePrueba(String urlDelFront) {
         this.urlDelFront = urlDelFront;
@@ -64,9 +65,17 @@ public class PasarelaDePrueba implements PasarelaDePagos {
 
     @Override
     public String reintegrar(String mpPaymentId, BigDecimal monto, String claveDeIdempotencia) {
+        if (reintegrosCaidos) {
+            throw new IllegalStateException("Mercado Pago de prueba caído");
+        }
         String id = reintegros.computeIfAbsent(claveDeIdempotencia, k -> "reintegro-" + mpPaymentId);
         cambiarEstado(mpPaymentId, "refunded");
         return id;
+    }
+
+    /** Simula que Mercado Pago no responde a los reintegros (para los tests). */
+    public void caerReintegros(boolean caidos) {
+        this.reintegrosCaidos = caidos;
     }
 
     /** Cuántos reintegros distintos se pidieron (para los tests). */
