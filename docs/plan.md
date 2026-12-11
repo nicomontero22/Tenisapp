@@ -126,7 +126,7 @@ Hecho cuando: en sandbox, un pago aprobado confirma la reserva en vivo, un webho
 
 - [x] Push de lista de espera: se liberó tu turno y tenés 5 minutos para tomarlo (vence junto con la oferta)
 - [x] Recordatorio al rival que todavía no pagó su mitad (10 minutos antes de que venza; si el rival no se sumó, se avisa a quien reservó)
-- [ ] Conectar el SDK de Firebase Messaging en el front (`configurarPush` y el service worker ya están; falta el login de la Fase 1 y la clave VAPID)
+- [x] Conectar el SDK de Firebase Messaging en el front (con `REACT_APP_FIREBASE_MESSAGING_SENDER_ID` y `REACT_APP_FIREBASE_VAPID_KEY`; al cerrar sesión el dispositivo se da de baja)
 
 Hecho cuando: al pagar llega el push, el aviso queda en la bandeja y el aviso de lista de espera llega antes de que venza su plazo.
 
@@ -192,7 +192,7 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 - [x] Límite de pedidos en Redis: por ejemplo 10 intentos de reserva por minuto por usuario
 - [ ] Teléfono verificado para poder reservar (la regla está lista detrás de `RESERVAS_EXIGIR_TELEFONO`; falta la verificación del teléfono)
 - [x] Solo el dueño o el admin de ese club puede ver o cancelar una reserva (test que pruebe con otro usuario)
-- [ ] Política de ausencias: tras 2 faltas sin aviso, la cuenta paga el 100% por adelantado
+- [x] Política de ausencias: tras 2 faltas sin aviso, la cuenta paga el 100% por adelantado (cada falta resta 20 al puntaje que arranca en 100; debajo de 70 se paga completo)
 
 - [x] Máximo 3 turnos en lista de espera por usuario, y la oferta de un turno liberado es solo para el primero de la fila
 - [x] El puntaje de asistencia lo calcula solo el servidor y el usuario no lo puede editar

@@ -7,6 +7,7 @@ import { firebaseConfigurado, iniciarFirebase } from '../sesion/firebase';
 import { configurarSesion, crearPerfilDemo, perfilReal } from '../sesion/apiPerfil';
 import { configurarAppCheck, configurarToken } from '../features/reservas/api';
 import { registrarFuenteEnVivo } from '../features/reservas/enVivo';
+import { configurarPush, desactivarPush } from '../features/avisos/push';
 
 const AuthContext = createContext();
 
@@ -91,6 +92,7 @@ export const AuthProvider = ({ children }) => {
         configurarAppCheck(f.tokenAppCheck);
         configurarSesion({ token, appCheck: f.tokenAppCheck });
         if (f.escucharDoc) registrarFuenteEnVivo(f.escucharDoc);
+        if (f.tokenPush) configurarPush({ obtenerToken: f.tokenPush, plataforma: 'WEB' });
         // Si el navegador bloqueó la ventana y se entró por redirección, acá vuelve el resultado.
         f.m.getRedirectResult(f.auth).catch((e) => vivo && setError(mensajeDeError(e)));
         cortar = f.m.onAuthStateChanged(f.auth, async (cuenta) => {
@@ -146,6 +148,8 @@ export const AuthProvider = ({ children }) => {
   }, [cargarPerfil]);
 
   const logout = useCallback(async () => {
+    // Antes de cerrar la sesión (todavía hay token): este dispositivo deja de recibir avisos de la cuenta.
+    try { await desactivarPush(); } catch { /* sin push: se cierra igual */ }
     setUser(null);
     cuentaRef.current = null;
     if (!firebaseConfigurado) localStorage.removeItem(CLAVE_PRUEBA);
