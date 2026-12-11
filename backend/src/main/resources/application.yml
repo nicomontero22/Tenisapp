@@ -44,6 +44,10 @@ app:
   # Fase 2: pedidos por minuto y por IP a los endpoints de consulta (clubes, canchas, disponibilidad).
   rate-limit:
     consultas-por-minuto: 120
+  # Redes desde las que se acepta X-Forwarded-For para saber la IP real del cliente (el proxy de
+  # Cloud Run, un balanceador o nginx). Por defecto, las redes internas; en producción se puede fijar
+  # con PROXIES_CONFIABLES (lista separada por comas, en formato CIDR).
+  proxies-confiables: ${PROXIES_CONFIABLES:127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,::1/128,fc00::/7,fe80::/10}
   # Fase 3: reservas con HOLD y lista de espera.
   reservas:
     duracion-hold: 10m
