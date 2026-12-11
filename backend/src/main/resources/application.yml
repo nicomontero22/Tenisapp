@@ -59,6 +59,14 @@ app:
   asistencia:
     pago-completo-debajo-de: 70
     sena-eximible-desde: 90
+  # Fase 6: el panel del club pide verificación en dos pasos (segundo factor de Firebase).
+  admin:
+    exigir-doble-verificacion: ${ADMIN_EXIGIR_DOBLE_VERIFICACION:true}
+  # Fase 6: el pase de ingreso vale desde 30 min antes hasta 15 después del inicio.
+  checkin:
+    desde-antes: 30m
+    hasta-despues: 15m
+    cerrar-turnos-cada: 60s
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   # Se usan desde la Fase 1 (login) y la Fase 4 (pagos). Valores reales solo por entorno.

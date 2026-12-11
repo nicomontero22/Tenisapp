@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.tenisreserve.canchas.Turno;
+import com.tenisreserve.club.Auditoria;
 import com.tenisreserve.espejo.EspejoEnVivo;
 import com.tenisreserve.pagos.Reintegros;
 import com.tenisreserve.reservas.Apoyo.Jugador;
@@ -43,6 +45,7 @@ public class ReservasService {
     private final PuntajeDeAsistencia puntaje;
     private final EspejoEnVivo espejo;
     private final Reintegros reintegros;
+    private final Auditoria auditoria;
     private final Duration duracionHold;
     private final int maxHolds;
     private final boolean exigirTelefono;
@@ -50,7 +53,7 @@ public class ReservasService {
     public ReservasService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, Apoyo apoyo,
             CandadoDeTurno candados, LimiteDeReservas limite, ConsultaDeReservas consulta,
             ListaDeEsperaService lista, PuntajeDeAsistencia puntaje, EspejoEnVivo espejo, Reintegros reintegros,
-            @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
+            Auditoria auditoria, @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
             @Value("${app.reservas.max-holds-por-usuario:2}") int maxHolds,
             @Value("${app.reservas.exigir-telefono-verificado:false}") boolean exigirTelefono) {
         this.jdbc = jdbc;
@@ -67,6 +70,7 @@ public class ReservasService {
         this.duracionHold = duracionHold;
         this.maxHolds = maxHolds;
         this.exigirTelefono = exigirTelefono;
+        this.auditoria = auditoria;
     }
 
     /** Toma el turno en HOLD. El precio y el horario de fin salen del servidor. */
@@ -171,7 +175,16 @@ public class ReservasService {
                        updated_at = now()
                 WHERE id = :id
                 """).param("ahora", utc(ahora)).param("tarde", tarde).param("id", id).update();
-        boolean cancelaElDueno = f.ownerUid().equals(uid);
+        // Una reserva manual la cargó el club para alguien que llamó: cancelarla es cosa del club.
+        boolean manual = "MANUAL".equals(jdbc.sql("SELECT source FROM bookings WHERE id = :id").param("id", id)
+                .query(String.class).single());
+        boolean cancelaElDueno = f.ownerUid().equals(uid) && !manual;
+        UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
+                .query(UUID.class).single();
+        if (!cancelaElDueno) {
+            auditoria.registrar(f.clubId(), quien, Auditoria.RESERVA_CANCELADA, id,
+                    Map.of("courtId", f.courtId(), "startAt", f.startAt().toString(), "manual", manual));
+        }
         if (tarde && cancelaElDueno) {
             puntaje.registrar(f.userId(), id, Hecho.LATE_CANCELLATION);
         }
@@ -180,8 +193,6 @@ public class ReservasService {
         boolean esSena = jdbc.sql("SELECT deposit FROM bookings WHERE id = :id").param("id", id)
                 .query(Boolean.class).single();
         if (!cancelaElDueno || (!tarde && !esSena)) {
-            UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
-                    .query(UUID.class).single();
             String motivo = !cancelaElDueno ? Reintegros.CANCELADA_POR_EL_CLUB
                     : "HOLD".equals(estado) ? Reintegros.CANCELACION_DEL_HOLD : Reintegros.CANCELACION_EN_PLAZO;
             reintegros.alLiberarse(id, quien, motivo);

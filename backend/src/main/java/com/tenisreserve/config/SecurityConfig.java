@@ -20,14 +20,17 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Todo cerrado salvo el health check. Cada pedido a /api trae el ID token de Firebase
- * (ver FirebaseJwtConfig) y el rol sale de la base (FirebaseAuthenticationConverter).
+ * (ver FirebaseJwtConfig) y el rol sale de la base (FirebaseAuthenticationConverter). El panel del
+ * club pide además la verificación en dos pasos (AdminConDobleVerificacion).
  */
 @Configuration
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
-            FirebaseAuthenticationConverter firebaseConverter) throws Exception {
+            FirebaseAuthenticationConverter firebaseConverter,
+            @Value("${app.admin.exigir-doble-verificacion:true}") boolean exigirDobleVerificacion) throws Exception {
+        AdminConDobleVerificacion panelDelClub = new AdminConDobleVerificacion(exigirDobleVerificacion);
         http
                 .csrf(csrf -> csrf.disable()) // API sin sesión ni cookies: el token viaja en el header
                 .cors(Customizer.withDefaults())
@@ -37,12 +40,13 @@ public class SecurityConfig {
                 .logout(l -> l.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
-                        .requestMatchers("/api/club-admin/**").hasRole("CLUB_ADMIN")
+                        .requestMatchers("/api/club-admin/**").access(panelDelClub)
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(firebaseConverter))
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler(panelDelClub));
         return http.build();
     }
 

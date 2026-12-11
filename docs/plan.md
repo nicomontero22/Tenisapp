@@ -136,9 +136,11 @@ Hecho cuando: al pagar llega el push, el aviso queda en la bandeja y el aviso de
 - [ ] Reserva manual para quien llama por teléfono
 - [ ] Listado de cobros del período
 
-- [ ] QR de ingreso por jugador y reserva, de un solo uso, válido desde 30 minutos antes hasta 15 minutos después del inicio
+Backend de la Fase 6 listo (agenda, bloqueos, precios, reserva manual, cobros, auditoría, check-in); faltan las pantallas del panel.
+
+- [x] QR de ingreso por jugador y reserva, de un solo uso, válido desde 30 minutos antes hasta 15 minutos después del inicio (backend; falta mostrarlo en la app)
 - [ ] Escáner en el panel del encargado que marca la llegada; sin conexión, ingreso manual con un código corto
-- [ ] Al cerrar el turno, quien no hizo check-in queda ausente y baja su puntaje de asistencia
+- [x] Al cerrar el turno, quien no hizo check-in queda ausente y baja su puntaje de asistencia (solo en clubes que prenden el check-in, y para turnos posteriores)
 
 Hecho cuando: el encargado del club maneja un día completo sin tocar la base de datos, y un QR repetido o vencido se rechaza.
 
@@ -215,12 +217,12 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 6. Panel del club
 
-- [ ] Cada admin ve y toca solo su club (test con admin de otro club)
-- [ ] Registro de auditoría de cambios de precios, bloqueos y reservas manuales
-- [ ] Verificación en dos pasos para cuentas de admin
+- [x] Cada admin ve y toca solo su club (test con admin de otro club)
+- [x] Registro de auditoría de cambios de precios, bloqueos y reservas manuales
+- [x] Verificación en dos pasos para cuentas de admin (el backend exige el segundo factor de Firebase; falta activarlo en Firebase y la pantalla para enrolarlo)
 
-- [ ] El QR lleva solo un código firmado por el servidor, sin datos personales; vence y sirve una sola vez
-- [ ] Solo un encargado de ese club puede registrar un check-in
+- [x] El QR lleva solo un código generado por el servidor (token al azar de 256 bits, no se puede armar ni adivinar), sin datos personales; vence y sirve una sola vez
+- [x] Solo un encargado de ese club puede registrar un check-in
 
 ### Fase 7. Ranking
 
