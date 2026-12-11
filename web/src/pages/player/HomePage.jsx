@@ -10,6 +10,7 @@ import MessagesScreen from './MessagesScreen';
 import TournamentsScreen from './TournamentsScreen';
 import NotificationsPanel, { NotificationBell } from './NotificationsPanel';
 import BottomNavBar from '../../components/player/BottomNavBar';
+import ReservasHub from '../../features/reservas/ReservasHub';
 import { useAuth } from '../../context/AuthContext';
 import './HomePage.css';
 
@@ -217,6 +218,8 @@ const HomePage = () => {
         switch (activeTab) {
             case 'home':
                 return renderHomeContent();
+            case 'reservas':
+                return <ReservasHub />;
             case 'search':
                 return renderSearchPlaceholder();
             case 'bookings':
@@ -383,7 +386,7 @@ const HomePage = () => {
 
     return (
         <div className="home-page has-bottom-nav">
-            {activeTab !== 'profile' && (
+            {activeTab !== 'profile' && activeTab !== 'reservas' && (
                 <div className="home-header-wrapper">
                     <Header user={user} onLogout={handleLogout} onNavigate={handleTabChange} />
                     <div className="header-bell-container">

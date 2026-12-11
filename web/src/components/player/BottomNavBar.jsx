@@ -14,6 +14,16 @@ const BottomNavBar = ({ activeTab, onTabChange }) => {
             ),
         },
         {
+            id: 'reservas',
+            label: 'Reservas',
+            icon: (active) => (
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="9" fill={active ? 'currentColor' : 'none'} fillOpacity={active ? 0.15 : 0} />
+                    <path d="M5.6 5.6c3.2 3.4 3.2 9.4 0 12.8M18.4 5.6c-3.2 3.4-3.2 9.4 0 12.8" />
+                </svg>
+            ),
+        },
+        {
             id: 'search',
             label: 'Buscar',
             icon: (active) => (
