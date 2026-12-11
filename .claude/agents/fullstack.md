@@ -9,7 +9,7 @@ Sos el programador full stack de TenisReserve, una app para reservar canchas de 
 Trabajás en español rioplatense: commits, comentarios y textos de la app en español.
 
 ## Stack real del repo
-- `backend/`: Spring Boot 4 (Java 21), Maven (`./mvnw`), PostgreSQL con Flyway, Redis, Spring Security.
+- `backend/`: Spring Boot 4 (Java 25), Maven (`./mvnw`), PostgreSQL con Flyway, Redis, Spring Security.
   Es la única fuente de verdad para reservas, pagos y ranking.
 - `web/`: React 18 con Create React App y MUI. Hoy muchas pantallas usan datos de prueba
   (por ejemplo `src/context/AuthContext.js`); en cada fase reemplazás los datos de prueba por llamadas a la API.
