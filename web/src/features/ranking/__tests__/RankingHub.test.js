@@ -50,3 +50,21 @@ test('el ranking del club muestra puesto, nombre y ELO, sin contactos', async ()
   expect(filas[0]).toHaveTextContent('1388');
   expect(tabla).not.toHaveTextContent('@');
 });
+
+test('si falla el ranking del club, Reintentar lo vuelve a pedir', async () => {
+  const api = require('../api').apiRanking;
+  const original = api.ranking;
+  let veces = 0;
+  api.ranking = (id) => {
+    veces += 1;
+    return veces === 1 ? Promise.reject(new Error('Se cortó la conexión.')) : original(id);
+  };
+  try {
+    render(<RankingHub />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Ranking' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }, { timeout: 3000 }));
+    expect(await screen.findByRole('list', { name: /Ranking de Club de Tenis Ejemplo/ }, { timeout: 3000 })).toBeInTheDocument();
+  } finally {
+    api.ranking = original;
+  }
+});

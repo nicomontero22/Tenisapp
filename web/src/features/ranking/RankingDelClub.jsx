@@ -18,6 +18,7 @@ export default function RankingDelClub() {
   }).catch(setError), []);
   useEffect(() => { cargarClubes(); }, [cargarClubes]);
 
+  const [intento, setIntento] = useState(0);
   useEffect(() => {
     if (!clubId) return undefined;
     let vigente = true;
@@ -26,9 +27,16 @@ export default function RankingDelClub() {
       .then((p) => { if (vigente) { setPuestos(p); setError(null); } })
       .catch((e) => { if (vigente) setError(e); });
     return () => { vigente = false; };
-  }, [clubId]);
+  }, [clubId, intento]);
 
-  if (error && !puestos) return <Vacio titulo="No pudimos traer el ranking" texto={error.message} accion="Reintentar" onAccion={cargarClubes} />;
+  // Si falló la lista de clubes se vuelve a pedir; si falló el ranking, se reintenta el del club elegido.
+  const reintentar = () => {
+    setError(null);
+    if (clubes) setIntento((n) => n + 1);
+    else cargarClubes();
+  };
+
+  if (error && !puestos) return <Vacio titulo="No pudimos traer el ranking" texto={error.message} accion="Reintentar" onAccion={reintentar} />;
   if (clubes && clubes.length === 0) return <Vacio titulo="Todavía no hay clubes" texto="Cuando se sume el primer club, su ranking aparece acá." />;
   if (!clubes || !puestos) return <div className="rv-cargando" aria-busy="true">Cargando el ranking…</div>;
 

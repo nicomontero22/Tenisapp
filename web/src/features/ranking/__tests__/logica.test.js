@@ -1,5 +1,5 @@
 import {
-  cuerpoDeCarga, diasParaCargar, estadoDePartido, normalizarMarcador, porCargar, serieElo, textoCambio, validarCarga,
+  cuerpoDeCarga, diasParaCargar, estadoDePartido, marcadorDesdeMi, normalizarMarcador, porCargar, serieElo, textoCambio, validarCarga,
 } from '../logica';
 
 const HORA = 60 * 60 * 1000;
@@ -59,4 +59,10 @@ test('textos de cambio y de estado', () => {
   expect(estadoDePartido({ status: 'PENDING', waitingForMe: false }).texto).toBe('Esperando al rival');
   expect(estadoDePartido({ status: 'CONFIRMED', ranked: false }).texto).toBe('No suma al ranking');
   expect(estadoDePartido({ status: 'REJECTED' }).texto).toBe('Rechazado');
+});
+
+test('el marcador que cargó el rival se lee desde mi lado', () => {
+  expect(marcadorDesdeMi({ reportedByMe: false, score: '4-6 6-7(5) 10-8' })).toBe('6-4 7-6(5) 8-10');
+  expect(marcadorDesdeMi({ reportedByMe: true, score: '4-6 6-3' })).toBe('4-6 6-3');
+  expect(marcadorDesdeMi({ reportedByMe: false, score: null })).toBeNull();
 });

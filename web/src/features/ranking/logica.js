@@ -61,6 +61,15 @@ export function serieElo(historial, eloActual) {
   return [{ at: null, elo: orden[0].eloBefore }, ...orden.map((m) => ({ at: m.at, elo: m.eloAfter }))];
 }
 
+/**
+ * El marcador se guarda como lo escribió quien lo cargó, desde su lado. Si lo cargó el rival, se
+ * dan vuelta los games de cada set para leerlo desde el lado de quien mira ("4-6" pasa a "6-4").
+ */
+export function marcadorDesdeMi(partido) {
+  if (!partido.score || partido.reportedByMe) return partido.score;
+  return partido.score.split(' ').map((set) => set.replace(/^(\d{1,2})-(\d{1,2})/, '$2-$1')).join(' ');
+}
+
 /** "+16", "−8", "±0". */
 export function textoCambio(n) {
   if (n === null || n === undefined) return '';

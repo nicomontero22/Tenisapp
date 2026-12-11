@@ -10,6 +10,8 @@ const CLUB = { id: 'demo-club', name: 'Club de Tenis Ejemplo', timezone: ZONA };
 
 const esperado = (propio, rival) => 1 / (1 + 10 ** ((rival - propio) / 400));
 const deltaElo = (ganador, perdedor) => Math.round(32 * (1 - esperado(ganador, perdedor)));
+/** Como el servidor: el marcador se guarda desde el lado de quien lo cargó. */
+const darVuelta = (marcador) => marcador.split(' ').map((set) => set.replace(/^(\d{1,2})-(\d{1,2})/, '$2-$1')).join(' ');
 
 /** Hora exacta (redondeada a la hora) de hace n días, para que las reservas se vean reales. */
 const haceDias = (ahora, dias, horas = 0) => {
@@ -49,7 +51,7 @@ export function crearDemoRanking({ reloj = () => Date.now(), demora = 250 } = {}
   // Un partido que cargó el rival y espera tu confirmación.
   agregar({
     id: 'demo-par-1', bookingId: 'demo-res-semana', playedAt: reservas[2].startAt, clubName: CLUB.name,
-    rivalName: 'Joaquín Paz', rivalEmail: 'joaco@example.com', won: true, score: '6-3 7-6(4)',
+    rivalName: 'Joaquín Paz', rivalEmail: 'joaco@example.com', won: true, score: '3-6 6-7(4)',
     status: 'PENDING', ranked: false, reportedByMe: false, waitingForMe: true, eloChange: null,
   });
   // Historia ya confirmada, para el gráfico.
@@ -58,7 +60,7 @@ export function crearDemoRanking({ reloj = () => Date.now(), demora = 250 } = {}
     const at = new Date(haceDias(ahora0, dias)).toISOString();
     agregar({
       id, bookingId: `demo-res-vieja-${i}`, playedAt: at, clubName: CLUB.name,
-      rivalName: i % 2 ? 'Martina Gómez' : 'Joaquín Paz', won: despues > antes, score: despues > antes ? '6-4 6-2' : '4-6 6-7(3)',
+      rivalName: i % 2 ? 'Martina Gómez' : 'Joaquín Paz', won: despues > antes, score: ((m) => (i % 2 === 0 ? m : darVuelta(m)))(despues > antes ? '6-4 6-2' : '4-6 6-7(3)'),
       status: 'CONFIRMED', ranked: true, reportedByMe: i % 2 === 0, waitingForMe: false, eloChange: despues - antes,
     });
     historial.push({ matchId: id, at, eloBefore: antes, eloAfter: despues });

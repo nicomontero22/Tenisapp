@@ -4,7 +4,7 @@ import { resorte } from '../reservas/HoldSheet';
 import { diaLargo, hora, mesCorto, numeroDia } from '../reservas/formato';
 import Vacio from '../reservas/Vacio';
 import { apiRanking } from './api';
-import { diasParaCargar, estadoDePartido, mensajeDeError, normalizarMarcador, textoCambio, validarCarga } from './logica';
+import { diasParaCargar, estadoDePartido, marcadorDesdeMi, mensajeDeError, normalizarMarcador, textoCambio, validarCarga } from './logica';
 
 /** Lo que te toca: confirmar lo que cargó el rival, cargar lo que jugaste, y tu historial. */
 export default function Partidos({ datos, error, recargar, onCambio }) {
@@ -83,7 +83,7 @@ function Marcador({ partido }) {
   return (
     <span className={`rk-marcador ${partido.won ? 'rk-marcador--gano' : 'rk-marcador--perdio'}`}>
       <b>{partido.won ? 'G' : 'P'}</b>
-      {partido.score && <span>{partido.score}</span>}
+      {partido.score && <span>{marcadorDesdeMi(partido)}</span>}
     </span>
   );
 }
@@ -110,7 +110,7 @@ function AConfirmar({ partido, onCambio }) {
     <motion.article className="rk-confirmar" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={resorte}>
       <p className="rk-confirmar__quien"><strong>{partido.rivalName}</strong> cargó el partido del {diaLargo(partido.playedAt).toLowerCase()}</p>
       <p className="rk-confirmar__resultado">
-        Según tu rival, <strong>{partido.won ? 'ganaste' : 'perdiste'}</strong>{partido.score ? ` ${partido.score}` : ''}.
+        Según tu rival, <strong>{partido.won ? 'ganaste' : 'perdiste'}</strong>{partido.score ? ` ${marcadorDesdeMi(partido)}` : ''}.
       </p>
       {error && <p className="rv-aviso" role="alert">{mensajeDeError(error)}</p>}
       <div className="rv-acciones">
