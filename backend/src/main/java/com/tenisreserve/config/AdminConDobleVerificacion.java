@@ -23,7 +23,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * se haya hecho con segundo factor (claim firebase.sign_in_second_factor). Sin segundo factor da
  * 403 con el código DOBLE_VERIFICACION_REQUERIDA, para que el front le pida activarlo.
  */
-class AdminConDobleVerificacion implements AuthorizationManager<RequestAuthorizationContext>, AccessDeniedHandler {
+public class AdminConDobleVerificacion implements AuthorizationManager<RequestAuthorizationContext>, AccessDeniedHandler {
 
     private static final String FALTA = AdminConDobleVerificacion.class.getName() + ".falta";
 
@@ -49,7 +49,8 @@ class AdminConDobleVerificacion implements AuthorizationManager<RequestAuthoriza
         return new AuthorizationDecision(false);
     }
 
-    static boolean conSegundoFactor(Authentication auth) {
+    /** Si el login de Firebase se hizo con segundo factor (lo usa también la cancelación del club). */
+    public static boolean conSegundoFactor(Authentication auth) {
         if (!(auth instanceof JwtAuthenticationToken jwt)) {
             return false;
         }
