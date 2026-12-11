@@ -9,6 +9,13 @@ test('entra, completa la ficha y no se la vuelve a pedir', async () => {
   const { unmount } = render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: /seguir con google/i }));
 
+  // Fase 8: primero los términos; sin marcar la casilla no deja seguir.
+  const aceptar = await screen.findByRole('button', { name: /aceptar y seguir/i }, { timeout: 3000 });
+  fireEvent.click(aceptar);
+  expect(await screen.findByText(/marcá la casilla/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox', { name: /leí y acepto/i }));
+  fireEvent.click(aceptar);
+
   expect(await screen.findByRole('heading', { name: /armemos tu ficha/i }, { timeout: 3000 })).toBeInTheDocument();
 
   const guardar = screen.getByRole('button', { name: /saltar a la cancha/i });
@@ -32,6 +39,8 @@ test('entra, completa la ficha y no se la vuelve a pedir', async () => {
 test('el nivel se mueve con las flechas del teclado', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: /seguir con google/i }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /leí y acepto/i }, { timeout: 3000 }));
+  fireEvent.click(screen.getByRole('button', { name: /aceptar y seguir/i }));
   const principiante = await screen.findByRole('radio', { name: /principiante/i }, { timeout: 3000 });
   fireEvent.click(principiante);
   fireEvent.keyDown(principiante, { key: 'ArrowRight' });

@@ -22,6 +22,9 @@ export const NIVELES = [
   { valor: 'PROFESSIONAL', nombre: 'Profesional', linea: 'Nivel federado', golpe: 'Ranking, entrenador y cancha' },
 ];
 
+/** Versión de los términos y la política de privacidad que se muestran (igual que TERMINOS_VERSION del backend). */
+export const VERSION_TERMINOS = '2026-12-11';
+
 /** Mismo formato que valida el backend: +, dígitos y espacios, entre 8 y 20. */
 export const TELEFONO_VALIDO = /^\+?[0-9 ]{8,20}$/;
 
@@ -40,6 +43,11 @@ function crearHttp() {
     (err) => {
       if (err instanceof ErrorDeReserva) throw err;
       const estado = err.response?.status;
+      const problema = err.response?.data;
+      // Reglas del backend con código propio (409 TIENE_RESERVAS_PROXIMAS, 503 BORRADO_NO_TERMINADO...).
+      if (problema?.code && problema?.detail && estado !== 401 && estado !== 400) {
+        throw new ErrorDeReserva(problema.code, problema.detail, estado);
+      }
       if (estado === 401) throw new ErrorDeReserva('SIN_SESION', 'Tu sesión venció. Volvé a entrar.', 401);
       if (estado === 400) throw new ErrorDeReserva('DATOS_INVALIDOS', 'Revisá el nombre y el teléfono.', 400);
       if (!err.response) throw new ErrorDeReserva('SIN_CONEXION', 'No hay conexión. Revisá tu internet.', 0);
@@ -49,6 +57,10 @@ function crearHttp() {
   return {
     obtener: () => http.get('/me'),
     guardar: (cambio) => http.put('/me', cambio),
+    // Fase 8: términos aceptados (versión y fecha) y borrar mi cuenta.
+    terminos: () => http.get('/me/terms'),
+    aceptarTerminos: (version) => http.put('/me/terms', { version }),
+    borrarCuenta: () => http.delete('/me'),
   };
 }
 
@@ -74,6 +86,26 @@ export function crearPerfilDemo(usuarioDemo) {
       const p = { ...leer(), name: name.trim(), phone, skillLevel, profileComplete: true };
       localStorage.setItem(clave(), JSON.stringify(p));
       return p;
+    },
+    terminos: async () => {
+      const t = JSON.parse(localStorage.getItem(`${clave()}_terminos`) || 'null');
+      return {
+        currentVersion: VERSION_TERMINOS, acceptedVersion: t?.version || null, acceptedAt: t?.fecha || null,
+        accepted: t?.version === VERSION_TERMINOS,
+      };
+    },
+    aceptarTerminos: async (version) => {
+      await espera();
+      if (version !== VERSION_TERMINOS) {
+        throw new ErrorDeReserva('TERMINOS_DESACTUALIZADOS', 'Los términos cambiaron. Recargá la página.', 409);
+      }
+      localStorage.setItem(`${clave()}_terminos`, JSON.stringify({ version, fecha: new Date().toISOString() }));
+      return { currentVersion: version, acceptedVersion: version, acceptedAt: new Date().toISOString(), accepted: true };
+    },
+    borrarCuenta: async () => {
+      await espera();
+      const uid = usuarioDemo().uid;
+      [clave(), `${clave()}_terminos`, `tenis_extras_${uid}`].forEach((k) => localStorage.removeItem(k));
     },
   };
 }

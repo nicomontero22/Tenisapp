@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import BorrarCuenta from '../../sesion/BorrarCuenta';
 import SocialFeed from './SocialFeed';
 import MyBookings from './MyBookings';
 import FichaDeJugador from '../../sesion/FichaDeJugador';
@@ -199,6 +200,7 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
                             }}>
                                 Cerrar Sesión
                             </button>
+                            <BorrarCuenta />
                         </div>
                     )}
 
