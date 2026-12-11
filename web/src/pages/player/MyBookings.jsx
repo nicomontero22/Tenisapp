@@ -210,9 +210,6 @@ const MyBookings = ({ onRepeatBooking }) => {
             for (let c = 0; c < modules; c++) {
                 // Fixed patterns (corners)
                 const isCorner = (r < 7 && c < 7) || (r < 7 && c > modules - 8) || (r > modules - 8 && c < 7);
-                const isBorder = isCorner && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
-                    (r === 0 || r === 6 || c === modules - 7 || c === modules - 1 || (r >= 2 && r <= 4 && c >= modules - 5 && c <= modules - 3)) ||
-                    (r === modules - 7 || r === modules - 1 || c === 0 || c === 6 || (r >= modules - 5 && r <= modules - 3 && c >= 2 && c <= 4)));
 
                 const hash = ((seed + r * 31 + c * 17) * 2654435761) >>> 0;
                 const shouldFill = isCorner || (hash % 3 === 0);

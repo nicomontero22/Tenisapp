@@ -10,7 +10,7 @@ import TournamentsSection from './sections/TournamentsSection';
 import './ClubAdminDashboard.css';
 
 const ClubAdminDashboard = () => {
-    const { user, logout } = useAuth();
+    const { logout } = useAuth();
     const [activeSection, setActiveSection] = useState('dashboard');
 
     // ============ STATE CENTRALIZADO DEL CLUB ============
