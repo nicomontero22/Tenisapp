@@ -254,8 +254,13 @@ class ReservasYListaDeEsperaTest extends PruebaIntegracion {
         jdbc.sql("INSERT INTO club_admins (club_id, user_id) VALUES (:c, :u)").param("c", club).param("u", adminId)
                 .update();
         pedir(admin, get("/api/bookings/" + reserva)).andExpect(status().isOk());
-        pedir(admin, post("/api/bookings/" + reserva + "/cancel")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("CANCELLED")));
+        // Cancelar como club pide el segundo factor, igual que el panel.
+        pedir(admin, post("/api/bookings/" + reserva + "/cancel")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code", is("DOBLE_VERIFICACION_REQUERIDA")));
+        assertThat(estadoReserva(reserva)).isEqualTo("HOLD");
+        mvc.perform(post("/api/bookings/" + reserva + "/cancel")
+                .header("Authorization", "Bearer " + TokensDePrueba.conDobleVerificacion(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status", is("CANCELLED")));
     }
 
     @Test

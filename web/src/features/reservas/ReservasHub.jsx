@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { api, modoDemo } from './api';
 import GrillaDeTurnos from './GrillaDeTurnos';
@@ -6,7 +6,9 @@ import HoldSheet, { resorte } from './HoldSheet';
 import ListaDeEspera from './ListaDeEspera';
 import MisReservas from './MisReservas';
 import { useEsperasEnVivo } from './enVivo';
-import { hora } from './formato';
+import PantallaDePago from '../pagos/PantallaDePago';
+import { alCambiarRuta, irA, rutaDePago } from '../pagos/navegacion';
+import CentroDeAvisos from '../avisos/CentroDeAvisos';
 import './reservas.css';
 
 const PESTANAS = [
@@ -15,28 +17,45 @@ const PESTANAS = [
   { id: 'espera', texto: 'En espera' },
 ];
 
-/** Fase 3: reservar con HOLD, ver mis reservas y la lista de espera, todo en un lugar. */
+/** Pestaña pedida por la URL: los avisos (y sus push) llevan a /?ver=mis o /?ver=espera. */
+function pestanaDeLaUrl() {
+  if (typeof window === 'undefined') return null;
+  const ver = new URLSearchParams(window.location.search).get('ver');
+  return PESTANAS.some((p) => p.id === ver) ? ver : null;
+}
+
+/** Fases 3, 4 y 5: reservar con HOLD, pagar (entero o a medias), mis reservas, lista de espera y avisos. */
 export default function ReservasHub() {
-  const [pestana, setPestana] = useState('reservar');
+  const [pestana, setPestana] = useState(() => pestanaDeLaUrl() || 'reservar');
   const [hoja, setHoja] = useState({ abierta: false });
   const [aviso, setAviso] = useState(null);
   const [version, setVersion] = useState(0);
   const { esperas, error: errorEsperas, recargar } = useEsperasEnVivo();
   const ofertas = (esperas || []).filter((e) => e.status === 'OFFERED');
-  const avisadas = useRef(new Set());
+  // Una oferta nueva de la lista de espera ya no se anuncia acá: llega como aviso (Fase 5), con su
+  // push y su lugar en la bandeja.
 
-  // Una oferta nueva se anuncia una vez, estés donde estés.
-  useEffect(() => {
-    const nueva = ofertas.find((o) => !avisadas.current.has(o.id));
-    if (nueva) {
-      avisadas.current.add(nueva.id);
-      setAviso({
-        tono: 'optico',
-        texto: `¡Se liberó tu turno de las ${hora(nueva.startAt, nueva.clubTimezone)}! Tenés 5 minutos.`,
-        accion: 'Verlo', onAccion: () => setPestana('espera'),
-      });
+  // Al ir al checkout (o volver de él) la hoja del turno se cierra: manda la pantalla de pago.
+  useEffect(() => alCambiarRuta(() => {
+    if (rutaDePago()) setHoja({ abierta: false });
+    const ver = pestanaDeLaUrl();
+    if (ver) setPestana(ver);
+  }), []);
+
+  /** Abrir el link de un aviso: una pestaña de acá o una pantalla de pago. */
+  const irAlAviso = (link) => {
+    const destino = new URL(link, window.location.origin);
+    const ver = destino.pathname === '/' && destino.searchParams.get('ver');
+    if (ver && PESTANAS.some((p) => p.id === ver)) {
+      window.history.replaceState({}, '', '/');
+      setHoja({ abierta: false });
+      if (ver !== 'reservar') recargar();
+      setVersion((v) => v + 1);
+      setPestana(ver);
+    } else {
+      irA(destino.pathname + destino.search);
     }
-  }, [ofertas]);
+  };
 
   useEffect(() => {
     if (!aviso) return undefined;
@@ -81,6 +100,7 @@ export default function ReservasHub() {
           <p className="rv-sobretitulo">Tu próximo partido</p>
           <h1>Reservá en <em>segundos</em>.<br />Jugá sin vueltas.</h1>
         </div>
+        <CentroDeAvisos onIr={irAlAviso} />
         {modoDemo && <span className="rv-demo" title="Sin REACT_APP_API_URL: datos de prueba en memoria">modo demo</span>}
       </header>
 
@@ -123,6 +143,8 @@ export default function ReservasHub() {
           )}
         </motion.main>
       </AnimatePresence>
+
+      <PantallaDePago onTermino={() => setVersion((v) => v + 1)} />
 
       <HoldSheet abierta={hoja.abierta} pedido={hoja.pedido} reservaInicial={hoja.reservaInicial}
         onCerrar={cerrarHoja} />

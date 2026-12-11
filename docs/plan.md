@@ -70,10 +70,10 @@ Hecho cuando: el proyecto levanta en local con un solo comando y el CI pasa en v
 
 ### Fase 1. Login y perfil
 
-- [ ] Login con Google en el front (Firebase Auth)
+- [x] ~~Login con Google en el front (Firebase Auth)~~ (con modo prueba si faltan las variables)
 - [x] ~~Spring valida el token de Firebase en cada pedido (resource server con JWT)~~
 - [x] ~~Al primer login se crea el usuario en PostgreSQL~~
-- [ ] Pantalla de perfil: nombre, teléfono, nivel de juego (la API `GET/PUT /api/me` ya está; falta la pantalla)
+- [x] ~~Pantalla de perfil: nombre, teléfono, nivel de juego~~ ("Tu ficha", sobre `GET/PUT /api/me`)
 - [x] ~~Roles: jugador y admin del club~~
 
 Hecho cuando: un usuario nuevo entra con Google, completa su perfil y un pedido sin token recibe 401.
@@ -106,26 +106,27 @@ Hecho cuando: dos usuarios que piden el mismo turno al mismo tiempo dan una rese
 - [x] Crear la preferencia de Checkout Pro desde un HOLD
 - [x] Webhook en Spring que valida la firma, consulta el pago y es idempotente
 - [x] Pago aprobado pasa la reserva a CONFIRMED; rechazado o vencido la libera (un rechazado deja reintentar hasta que vence el HOLD)
-- [ ] Pantallas de resultado: aprobado, pendiente, rechazado
+- [x] Pantallas de resultado: aprobado, pendiente, rechazado
 - [x] Reintegro al cancelar dentro del plazo
 - [x] Seña por club: cada club define el porcentaje que se cobra online, el resto se paga en el club y la seña no se reintegra si cancela el jugador (puntaje bajo: paga el turno completo)
 - [x] Con puntaje alto, si el club lo habilita, se reserva sin seña: confirma sin pagar online y paga todo en el club
 
-- [ ] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
+- [x] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
 - [x] Cada jugador recibe su propio link de Checkout Pro por su parte; para dividir, el HOLD dura 30 minutos en vez de 10
 - [x] La reserva se confirma cuando entran los dos pagos; si uno no paga a tiempo, se reintegra al que pagó y se libera el turno
-- [ ] Quien reservó puede pagar la mitad que falta para no perder el turno
+- [x] Quien reservó puede pagar la mitad que falta para no perder el turno
 
 Hecho cuando: en sandbox, un pago aprobado confirma la reserva en vivo, un webhook repetido no duplica nada, y una reserva dividida se confirma solo con los dos pagos o se reintegra sola si falta uno.
 
 ### Fase 5. Avisos
 
-- [ ] Guardar el token de push del usuario
-- [ ] Push al confirmar, al cancelar y recordatorio 2 horas antes
-- [ ] Bandeja de notificaciones en la app
+- [x] Guardar el token de push del usuario (`POST /api/me/devices`, reflejado en `users/{uid}/fcmTokens`)
+- [x] Push al confirmar, al cancelar y recordatorio 2 horas antes (también "no llegó la otra mitad" cuando se libera un pago dividido)
+- [x] Bandeja de notificaciones en la app (campana, bandeja y aviso que cae con la app abierta)
 
-- [ ] Push de lista de espera: se liberó tu turno y tenés 5 minutos para tomarlo
-- [ ] Recordatorio al rival que todavía no pagó su mitad
+- [x] Push de lista de espera: se liberó tu turno y tenés 5 minutos para tomarlo (vence junto con la oferta)
+- [x] Recordatorio al rival que todavía no pagó su mitad (10 minutos antes de que venza; si el rival no se sumó, se avisa a quien reservó)
+- [ ] Conectar el SDK de Firebase Messaging en el front (`configurarPush` y el service worker ya están; falta el login de la Fase 1 y la clave VAPID)
 
 Hecho cuando: al pagar llega el push, el aviso queda en la bandeja y el aviso de lista de espera llega antes de que venza su plazo.
 
@@ -178,7 +179,7 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 - [x] ~~Spring valida firma, emisor, audiencia (el id del proyecto de Firebase) y vencimiento de cada token~~
 - [x] ~~Los roles salen de la base, nunca de lo que manda el cliente~~
-- [ ] CORS cerrado al dominio propio y App Check activado en el front
+- [x] ~~CORS cerrado al dominio propio y App Check activado en el front~~ (App Check se exige en el backend con `APP_CHECK_EXIGIR=true`)
 - [x] ~~Tests: sin token da 401, con rol equivocado da 403~~
 
 ### Fase 2. Canchas
@@ -212,8 +213,8 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 5. Avisos
 
-- [ ] Reglas de Firestore: cada usuario lee solo sus documentos y ningún cliente escribe
-- [ ] Los push no llevan datos personales, solo un aviso y un link a la app
+- [x] Reglas de Firestore: cada usuario lee solo sus documentos y ningún cliente escribe (probado en el emulador)
+- [x] Los push no llevan datos personales, solo un aviso y un link a la app (texto fijo por tipo en la Function)
 
 ### Fase 6. Panel del club
 

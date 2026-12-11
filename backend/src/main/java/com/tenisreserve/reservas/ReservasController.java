@@ -1,5 +1,6 @@
 package com.tenisreserve.reservas;
 
+import com.tenisreserve.config.AdminConDobleVerificacion;
 import java.net.URI;
 import java.time.Instant;
 import java.util.List;
@@ -64,7 +65,7 @@ public class ReservasController {
 
     @PostMapping("/bookings/{id}/cancel")
     public Reserva cancelar(Authentication auth, @PathVariable UUID id) {
-        return reservas.cancelar(auth.getName(), id);
+        return reservas.cancelar(auth.getName(), id, AdminConDobleVerificacion.conSegundoFactor(auth));
     }
 
     @PostMapping("/courts/{courtId}/waitlist")
