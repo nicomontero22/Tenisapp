@@ -1,4 +1,4 @@
-// Firebase en el front (Fase 1): solo login con Google, App Check y, si se pide, Firestore en vivo.
+// Firebase en el front (Fase 1): login con Google, App Check y, si se pide, Firestore en vivo y push.
 // La configuración web llega por variables REACT_APP_FIREBASE_*; nunca hay claves en el repo.
 // Sin esas variables la app corre en "modo prueba": un login simulado que no sale del navegador.
 // El SDK se carga con import() para que el modo prueba no lo descargue.
@@ -15,6 +15,9 @@ export const firebaseConfigurado = Object.values(config).every((v) => typeof v =
 
 const claveRecaptcha = process.env.REACT_APP_RECAPTCHA_ENTERPRISE_KEY;
 const firestoreEnVivo = process.env.REACT_APP_FIRESTORE_EN_VIVO === 'true';
+// Fase 5: avisos push. Sin estas dos variables, la bandeja dice que el push no está disponible.
+const remitentePush = process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID;
+const clavePush = process.env.REACT_APP_FIREBASE_VAPID_KEY;
 
 let cargando = null;
 
@@ -30,7 +33,7 @@ export function iniciarFirebase() {
 
 async function cargar() {
   const [{ initializeApp }, m] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
-  const app = initializeApp(config);
+  const app = initializeApp(remitentePush ? { ...config, messagingSenderId: remitentePush } : config);
   const auth = m.getAuth(app);
   auth.languageCode = 'es';
   const proveedor = new m.GoogleAuthProvider();
@@ -67,5 +70,19 @@ async function cargar() {
       fs.onSnapshot(fs.doc(db, coleccion, id), (s) => s.exists() && alCambiar(s.data()), () => {});
   }
 
-  return { auth, proveedor, m, tokenAppCheck, escucharDoc };
+  // Push: el service worker y el SDK de Messaging se cargan recién cuando el jugador activa los avisos.
+  let tokenPush = null;
+  if (remitentePush && clavePush && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    tokenPush = async () => {
+      const msj = await import('firebase/messaging');
+      if (!(await msj.isSupported())) return null;
+      const publica = { ...config, messagingSenderId: remitentePush };
+      const registro = await navigator.serviceWorker.register(
+        `/firebase-messaging-sw.js?${new URLSearchParams(publica)}`, { scope: '/firebase-cloud-messaging-push-scope' });
+      const messaging = msj.getMessaging(app);
+      return msj.getToken(messaging, { vapidKey: clavePush, serviceWorkerRegistration: registro });
+    };
+  }
+
+  return { auth, proveedor, m, tokenAppCheck, escucharDoc, tokenPush };
 }
