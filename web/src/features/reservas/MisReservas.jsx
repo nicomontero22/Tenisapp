@@ -6,6 +6,7 @@ import { useAhora } from './enVivo';
 import { cuandoRelativo, diaLargo, ESTADOS, hora, mesCorto, mmss, numeroDia, precio } from './formato';
 import { AvisoError, resorte } from './HoldSheet';
 import Vacio from './Vacio';
+import PaseDeIngreso from '../panel/PaseDeIngreso';
 
 /** Próximas (como entradas de un partido) y pasadas. Tocar una abre su detalle o su reloj. */
 export default function MisReservas({ onAbrir, onIrAReservar, version }) {
@@ -145,6 +146,7 @@ function Detalle({ reserva, onCerrar, onCambio }) {
                 <div><dt>Precio</dt><dd className="rv-datos__precio">{precio(reserva.price)}</dd></div>
                 <div><dt>Cancelás gratis hasta</dt><dd>{diaLargo(reserva.freeCancellationUntil, reserva.clubTimezone)}, {hora(reserva.freeCancellationUntil, reserva.clubTimezone)}</dd></div>
               </dl>
+              <PaseDeIngreso reserva={reserva} />
               <AvisoError error={error} />
               {reserva.cancellable && (paso === 'ver' ? (
                 <div className="rv-acciones">

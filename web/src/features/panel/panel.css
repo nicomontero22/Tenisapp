@@ -1,0 +1,135 @@
+/* Fase 6 · Panel del club. Usa la paleta de reservas (papel, tinta, ladrillo y el amarillo de la
+   pelota) con más densidad: es una herramienta de trabajo del encargado, de pie en la recepción. */
+
+.pc-encabezado { padding-bottom: 40px; }
+.pc-encabezado__club { margin-top: 12px; max-width: 280px; }
+.pc-pestanas { overflow-x: auto; scrollbar-width: none; }
+.pc-pestanas::-webkit-scrollbar { display: none; }
+.pc-pestanas .rv-pestana { flex: 1 0 auto; padding: 12px 14px; }
+.pc-contenido { display: grid; gap: 16px; }
+
+/* Campos */
+.pc-campo {
+  width: 100%; padding: 10px 12px; border-radius: 12px; border: 0; font: inherit; color: var(--rv-tinta);
+  background: var(--rv-papel); box-shadow: var(--rv-neo-hundido, inset 2px 2px 6px rgba(0, 0, 0, 0.12));
+}
+.pc-encabezado .pc-campo { color: #10261f; background: #f3eee4; }
+.pc-etiqueta { display: grid; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--rv-tinta-2); }
+.pc-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pc-form { display: grid; gap: 14px; }
+.pc-enlace { font-size: 13px; font-weight: 600; color: var(--rv-ladrillo); text-decoration: underline; padding: 0; }
+.pc-libre { margin: 0; color: var(--rv-tenue); font-size: 14px; padding: 8px 2px; }
+.pc-tarjeta { padding: 18px; border-radius: var(--rv-radio); background: var(--rv-papel); box-shadow: var(--rv-neo); display: grid; gap: 12px; }
+.pc-tarjeta h3 { margin: 0; font-family: var(--rv-display); font-size: 20px; }
+.pc-tarjeta p { margin: 0; color: var(--rv-tinta-2); font-size: 14px; }
+
+/* Agenda */
+.pc-dia { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; }
+.pc-dia__texto { display: grid; gap: 2px; }
+.pc-dia__texto strong { font-family: var(--rv-display); font-size: 20px; }
+.pc-dia__fecha { width: auto; }
+.pc-canchas { display: grid; gap: 16px; }
+@media (min-width: 860px) { .pc-canchas { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; } }
+.pc-cancha { padding: 16px; border-radius: var(--rv-radio); background: var(--rv-papel); box-shadow: var(--rv-neo); display: grid; gap: 12px; }
+.pc-cancha__cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.pc-cancha__cabeza h3 { margin: 0; font-family: var(--rv-display); font-size: 19px; }
+.pc-cancha__cabeza span { font-size: 13px; color: var(--rv-tenue); }
+.pc-cancha__acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.pc-linea { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pc-turno, .pc-bloqueo {
+  width: 100%; display: grid; grid-template-columns: 58px 1fr auto; gap: 12px; align-items: center; text-align: left;
+  padding: 10px 12px; border-radius: 16px; box-shadow: var(--rv-neo-chico); background: var(--rv-papel);
+  border-left: 5px solid var(--rv-cesped);
+}
+.pc-turno--manual { border-left-color: var(--rv-cemento); }
+.pc-bloqueo { border-left-color: var(--rv-peligro); background: repeating-linear-gradient(135deg, transparent 0 10px, rgba(194, 65, 45, 0.06) 10px 12px), var(--rv-papel); }
+.pc-turno__hora { font-family: var(--rv-display); font-weight: 800; font-size: 18px; display: grid; font-variant-numeric: tabular-nums; }
+.pc-turno__hora small { font-size: 12px; font-weight: 600; color: var(--rv-tenue); }
+.pc-turno__cuerpo { display: grid; gap: 2px; font-size: 13px; color: var(--rv-tinta-2); min-width: 0; }
+.pc-turno__cuerpo strong { font-size: 15px; color: var(--rv-tinta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-turno__llegada { font-weight: 700; color: var(--rv-ok); }
+.pc-turnos { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.pc-turnos legend { font-size: 12px; font-weight: 700; color: var(--rv-tinta-2); margin-bottom: 6px; }
+.pc-opcion { display: grid; justify-items: center; padding: 10px 6px; border-radius: 14px; box-shadow: var(--rv-neo-chico); cursor: pointer; }
+.pc-opcion input { position: absolute; opacity: 0; pointer-events: none; }
+.pc-opcion span { font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; }
+.pc-opcion small { font-size: 11px; color: var(--rv-tenue); }
+.pc-opcion.is-elegida { background: var(--rv-tinta); color: #fff; }
+.pc-opcion.is-elegida small { color: rgba(255, 255, 255, 0.75); }
+.pc-opcion:focus-within { outline: 3px solid var(--rv-optico); }
+
+/* Precios */
+.pc-franjas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pc-franja {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-items: end;
+  padding: 14px; border-radius: 18px; box-shadow: var(--rv-neo-chico); background: var(--rv-papel);
+}
+@media (min-width: 760px) { .pc-franja { grid-template-columns: 1.3fr 1fr 1fr 1fr 1.2fr auto; } }
+.pc-precios { display: grid; gap: 14px; }
+.pc-precios__acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pc-precios__estado { flex: 1; font-size: 13px; color: var(--rv-tinta-2); text-align: right; }
+.pc-precios__resumen { margin: 0; font-size: 13px; color: var(--rv-tenue); }
+
+/* Cobros */
+.pc-cobros { display: grid; gap: 14px; }
+.pc-totales { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; }
+.pc-totales > div { padding: 14px; border-radius: 18px; box-shadow: var(--rv-neo-chico); background: var(--rv-papel); }
+.pc-totales dt { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--rv-tenue); }
+.pc-totales dd { margin: 4px 0 0; font-family: var(--rv-display); font-weight: 800; font-size: clamp(16px, 4vw, 24px); font-variant-numeric: tabular-nums; }
+.pc-totales__neto { background: var(--rv-tinta) !important; color: #fff; }
+.pc-totales__neto dt { color: var(--rv-optico); }
+.pc-cobros__nota { margin: 0; font-size: 13px; color: var(--rv-tenue); }
+.pc-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pc-cobro { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 16px; box-shadow: var(--rv-neo-chico); }
+.pc-cobro__fecha { font-weight: 800; font-size: 14px; }
+.pc-cobro__que { display: grid; font-size: 13px; color: var(--rv-tinta-2); min-width: 0; }
+.pc-cobro__que strong { color: var(--rv-tinta); font-size: 14px; }
+.pc-cobro__monto { display: grid; justify-items: end; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pc-cobro__estado { font-size: 11px; font-weight: 700; color: var(--rv-ok); }
+.pc-cobro__estado--refunded, .pc-cobro__estado--refund_pending { color: var(--rv-peligro); }
+
+/* Historial */
+.pc-historial li { display: grid; gap: 2px; padding: 10px 14px; border-radius: 16px; box-shadow: var(--rv-neo-chico); font-size: 13px; color: var(--rv-tinta-2); }
+.pc-historial strong { color: var(--rv-tinta); font-size: 14px; }
+.pc-historial__cuando { font-size: 12px; color: var(--rv-tenue); }
+
+/* Llegadas */
+.pc-ingreso { display: grid; gap: 16px; }
+.pc-ajuste { grid-template-columns: 1fr auto; align-items: center; }
+.pc-ajuste > .rv-aviso { grid-column: 1 / -1; }
+.pc-interruptor { width: 58px; height: 34px; border-radius: 999px; padding: 4px !important; box-shadow: var(--rv-neo-hundido); position: relative; }
+.pc-interruptor span { display: block; width: 26px; height: 26px; border-radius: 50%; background: var(--rv-tenue); transition: transform 0.25s, background 0.25s; }
+.pc-interruptor.is-prendido { background: var(--rv-tinta) !important; }
+.pc-interruptor.is-prendido span { transform: translateX(24px); background: var(--rv-optico); }
+.pc-ingreso__escanear { justify-self: stretch; }
+.pc-codigo { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.pc-codigo__campo { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 22px; letter-spacing: 0.2em; text-transform: uppercase; }
+.pc-demo-nota { font-size: 13px !important; color: var(--rv-ladrillo) !important; font-weight: 600; }
+.pc-llegada { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: rgba(47, 143, 91, 0.14); color: #1d5e3b; }
+.pc-llegada strong { font-size: 17px; }
+.pc-escaner { display: grid; gap: 10px; justify-items: center; }
+.pc-escaner video { width: 100%; max-width: 420px; aspect-ratio: 1; object-fit: cover; border-radius: 22px; background: #0d1a16; }
+
+/* Aviso de doble verificación */
+.pc-candado { padding: 24px; border-radius: var(--rv-radio); background: var(--rv-papel); box-shadow: var(--rv-neo); display: grid; gap: 10px; max-width: 560px; }
+.pc-candado h2 { margin: 0; font-family: var(--rv-display); font-size: 24px; }
+.pc-candado p { margin: 0; color: var(--rv-tinta-2); }
+.pc-candado__nota { font-size: 13px; color: var(--rv-tenue) !important; }
+
+/* Pase de ingreso del jugador */
+.pc-pase__abrir { justify-self: start; }
+.pc-pase { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; padding: 14px; border-radius: 22px; box-shadow: var(--rv-neo-chico); background: var(--rv-papel); }
+@media (max-width: 420px) { .pc-pase { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+.pc-pase.is-apagado .pc-qr { opacity: 0.25; }
+.pc-qr { border-radius: 14px; display: block; max-width: 100%; height: auto; }
+.pc-pase__texto { display: grid; gap: 4px; }
+.pc-pase__texto p { margin: 0; }
+.pc-pase__codigo { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; font-size: 30px; font-weight: 800; letter-spacing: 0.18em; }
+.pc-pase__estado { font-size: 14px; color: var(--rv-tinta-2); }
+.pc-pase__nota { font-size: 12px; color: var(--rv-tenue); }
+
+.pc-salir {
+  position: absolute; top: 18px; right: 18px; font-size: 13px !important; font-weight: 700; padding: 6px 12px !important;
+  border-radius: 999px; color: #f2f5ec !important; border: 1px solid rgba(242, 245, 236, 0.35) !important;
+}
+.pc-candado__salir { justify-self: start; }

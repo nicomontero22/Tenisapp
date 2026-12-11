@@ -54,11 +54,15 @@ function crearHttp() {
   return {
     get: (url) => http.get(url),
     post: (url, body) => http.post(url, body),
+    put: (url, body) => http.put(url, body),
     del: (url) => http.delete(url),
   };
 }
 
 const cliente = BASE ? crearHttp() : crearDemo();
+
+/** El mismo cliente con token, para otras pantallas (ranking). En modo demo cada una trae el suyo. */
+export const clienteApi = BASE ? cliente : null;
 
 export const modoDemo = !BASE;
 
