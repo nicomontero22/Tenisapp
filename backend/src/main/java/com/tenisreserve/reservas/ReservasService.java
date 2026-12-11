@@ -151,7 +151,7 @@ public class ReservasService {
      * Cancela según la política del club: un HOLD se suelta siempre; una confirmada se puede cancelar
      * hasta que empieza, y si es dentro del plazo sin penalidad cuenta como cancelación tardía (baja el
      * puntaje del jugador; si cancela el admin del club, no). Lo pagado se reintegra si se cancela a
-     * tiempo o si cancela el club. El turno liberado va a la lista de espera.
+     * tiempo o si cancela el club; una seña no se reintegra cuando cancela el jugador. El turno liberado va a la lista de espera.
      */
     @Transactional
     public Reserva cancelar(String uid, UUID id) {
@@ -175,8 +175,11 @@ public class ReservasService {
         if (tarde && cancelaElDueno) {
             puntaje.registrar(f.userId(), id, Hecho.LATE_CANCELLATION);
         }
-        // Fase 4: dentro del plazo (o si cancela el club) se devuelve lo pagado; tarde, no.
-        if (!tarde || !cancelaElDueno) {
+        // Fase 4: dentro del plazo (o si cancela el club) se devuelve lo pagado; tarde, no. Una seña
+        // no se devuelve nunca cuando cancela el jugador (así lo decidió Nico, 11/12).
+        boolean esSena = jdbc.sql("SELECT deposit FROM bookings WHERE id = :id").param("id", id)
+                .query(Boolean.class).single();
+        if (!cancelaElDueno || (!tarde && !esSena)) {
             UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
                     .query(UUID.class).single();
             String motivo = !cancelaElDueno ? Reintegros.CANCELADA_POR_EL_CLUB

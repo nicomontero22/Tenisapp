@@ -1,7 +1,7 @@
 -- Fase 4: pagos con Mercado Pago (Checkout Pro), reintegros y "Pagá tu mitad".
 
--- Pagar todo o dividir: cada reserva tiene una o dos partes. La suma de las partes es el precio
--- de la reserva (lo calcula el servidor). La parte 2 de un pago dividido no tiene dueño hasta que
+-- Pagar todo o dividir: cada reserva tiene una o dos partes. La suma de las partes es lo que se
+-- cobra online (el precio, o la seña si el club cobra seña); lo calcula el servidor. La parte 2 de un pago dividido no tiene dueño hasta que
 -- el rival se suma con el link de invitación.
 CREATE TABLE payment_shares (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -58,7 +58,15 @@ ALTER TABLE payments
         CHECK (status NOT IN ('REFUND_PENDING', 'REFUNDED') OR (refund_requested_at IS NOT NULL AND refund_reason IS NOT NULL));
 CREATE INDEX payments_refund_queue_idx ON payments (refund_next_attempt_at, refund_requested_at) WHERE status = 'REFUND_PENDING';
 
+-- Seña: cada club define qué porcentaje del turno se paga online (100 = el turno completo).
+-- El resto se paga en el club. La seña no se reintegra si el jugador cancela.
+ALTER TABLE clubs
+    ADD COLUMN deposit_percent smallint NOT NULL DEFAULT 100 CHECK (deposit_percent BETWEEN 1 AND 100);
+
 -- Invitación al rival para "Pagá tu mitad". Código aleatorio, se usa una sola vez.
+-- online_amount: lo que se cobra por Mercado Pago (se fija al armar el primer pago); deposit: si es una seña.
 ALTER TABLE bookings
     ADD COLUMN split_invite_code varchar(64) UNIQUE,
-    ADD COLUMN split_at          timestamptz;
+    ADD COLUMN split_at          timestamptz,
+    ADD COLUMN online_amount     numeric(12,2) CHECK (online_amount IS NULL OR online_amount > 0),
+    ADD COLUMN deposit           boolean NOT NULL DEFAULT false;

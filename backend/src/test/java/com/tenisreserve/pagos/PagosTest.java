@@ -53,10 +53,11 @@ class PagosTest extends PruebaIntegracion {
     /** Diez días adelante: reservable y lejos del plazo de cancelación tardía. */
     private final LocalDate fecha = LocalDate.now(ARG).plusDays(10);
     private UUID cancha;
+    private UUID club;
 
     @BeforeEach
     void cargarClub() {
-        UUID club = jdbc.sql("""
+        club = jdbc.sql("""
                 INSERT INTO clubs (name, cancellation_policy) VALUES (:n, '{"freeCancellationHours": 24}'::jsonb)
                 RETURNING id
                 """).param("n", "Club " + UUID.randomUUID()).query(UUID.class).single();
@@ -314,6 +315,61 @@ class PagosTest extends PruebaIntegracion {
         assertThat(pagos(reserva, "REFUNDED")).isEqualTo(1);
         assertThat(reintegros.espera(50)).isEqualTo(Duration.ofHours(1));
         assertThat(reintegros.espera(1)).isEqualTo(Duration.ofMinutes(1));
+    }
+
+    // ---------- Seña por club ----------
+
+    @Test
+    @DisplayName("Seña: el admin del club fija el porcentaje, se cobra online solo la seña y no se reintegra al cancelar")
+    void senaDelClub() throws Exception {
+        String admin = nuevoUid();
+        UUID adminId = usuario(admin);
+        jdbc.sql("UPDATE users SET role = 'CLUB_ADMIN' WHERE id = :u").param("u", adminId).update();
+        String ajeno = nuevoUid();
+        jdbc.sql("UPDATE users SET role = 'CLUB_ADMIN' WHERE id = :u").param("u", usuario(ajeno)).update();
+        jdbc.sql("INSERT INTO club_admins (club_id, user_id) VALUES (:c, :u)").param("c", club).param("u", adminId).update();
+
+        String cuerpo = "{\"depositPercent\": 30}";
+        pedir(ajeno, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/club-admin/clubs/" + club + "/deposit")
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo)).andExpect(status().isNotFound());
+        pedir(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/club-admin/clubs/" + club + "/deposit")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"depositPercent\": 0}")).andExpect(status().isBadRequest());
+        pedir(admin, org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/club-admin/clubs/" + club + "/deposit")
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.depositPercent", is(30)));
+
+        // 30% de 15000.05 = 4500.02 online; el resto se paga en el club.
+        String uid = nuevoUid();
+        String reserva = reservar(uid, 8);
+        pedir(uid, get("/api/bookings/" + reserva + "/payment"))
+                .andExpect(jsonPath("$.deposit", is(true)))
+                .andExpect(jsonPath("$.onlineAmount", closeTo(4500.02, 0.001)))
+                .andExpect(jsonPath("$.balanceAtClub", closeTo(10500.03, 0.001)));
+        String intento = leer(pedir(uid, post("/api/bookings/" + reserva + "/checkout")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount", closeTo(4500.02, 0.001))), "$.intentId");
+        pagarEnCheckout(uid, intento, "approved").andExpect(status().isOk());
+        assertThat(estadoReserva(reserva)).isEqualTo("CONFIRMED");
+
+        // Cancela a tiempo: la seña no se devuelve.
+        pedir(uid, post("/api/bookings/" + reserva + "/cancel")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lateCancellation", is(false)));
+        reintegros.enviarPendientes();
+        assertThat(pagos(reserva, "APPROVED")).isEqualTo(1);
+        assertThat(pagos(reserva, "REFUND_PENDING") + pagos(reserva, "REFUNDED")).isZero();
+
+        // Dividida con seña: cada uno paga la mitad de la seña.
+        String otro = nuevoUid();
+        String dividida = reservar(otro, 9);
+        pedir(otro, post("/api/bookings/" + dividida + "/split")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.shares[0].amount", closeTo(2250.01, 0.001)))
+                .andExpect(jsonPath("$.shares[1].amount", closeTo(2250.01, 0.001)));
+
+        // Con puntaje de asistencia bajo se paga el turno completo, haya seña o no.
+        String faltador = nuevoUid();
+        jdbc.sql("UPDATE users SET attendance_score = 40 WHERE id = :u").param("u", usuario(faltador)).update();
+        String completa = reservar(faltador, 10);
+        pedir(faltador, post("/api/bookings/" + completa + "/checkout")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount", closeTo(15000.05, 0.001)));
     }
 
     // ---------- Pagá tu mitad ----------
