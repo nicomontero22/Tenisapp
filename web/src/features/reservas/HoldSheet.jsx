@@ -140,13 +140,14 @@ function Contenido({ pedido, reservaInicial, onCerrar, onCambio }) {
   return (
     <EstadoDeReserva
       reserva={reserva} pago={pago} ocupado={ocupado} error={error} onDividida={setCompartido}
+      onSinSena={(e) => { setPago(e); setReservaBase({ ...reserva, status: e.bookingStatus }); }}
       confirmarSoltar={confirmarSoltar} setConfirmarSoltar={setConfirmarSoltar}
       onSoltar={soltar} onCerrar={onCerrar}
     />
   );
 }
 
-function EstadoDeReserva({ reserva, pago, ocupado, error, confirmarSoltar, setConfirmarSoltar, onSoltar, onCerrar, onDividida }) {
+function EstadoDeReserva({ reserva, pago, ocupado, error, confirmarSoltar, setConfirmarSoltar, onSoltar, onCerrar, onDividida, onSinSena }) {
   // Mientras la hoja se va, el reloj se detiene: no re-renderizar durante la salida.
   const presente = useIsPresent();
   const ahora = useAhora(250, presente && reserva.status === 'HOLD');
@@ -171,10 +172,14 @@ function EstadoDeReserva({ reserva, pago, ocupado, error, confirmarSoltar, setCo
       : 'Listo, sin costo. Si había alguien esperando, ya le llegó.';
   } else if (reserva.status === 'CONFIRMED') {
     titulo = '¡Turno confirmado!';
-    bajada = 'Nos vemos en la cancha.';
+    bajada = pago?.depositWaived
+      ? `Sin seña, por tu asistencia. Pagás ${precio(reserva.price)} en el club. Nos vemos en la cancha.`
+      : 'Nos vemos en la cancha.';
   } else {
     titulo = 'El turno es tuyo';
-    bajada = 'Pagalo entero o dividilo con tu rival antes de que se borren las líneas.';
+    bajada = pago?.canWaiveDeposit
+      ? 'Por tu asistencia, el club te deja entrar sin seña. Si preferís, pagalo entero o dividido con tu rival antes de que se borren las líneas.'
+      : 'Pagalo entero o dividilo con tu rival antes de que se borren las líneas.';
   }
 
   return (
@@ -210,7 +215,7 @@ function EstadoDeReserva({ reserva, pago, ocupado, error, confirmarSoltar, setCo
       <AvisoError error={error} />
       {enHold && !vencido ? (
         <>
-          {!confirmarSoltar && <EleccionDePago reserva={reserva} pago={pago} modoPrueba={modoDemo || pago?.testMode} onDividida={onDividida} />}
+          {!confirmarSoltar && <EleccionDePago reserva={reserva} pago={pago} modoPrueba={modoDemo || pago?.testMode} onDividida={onDividida} onSinSena={onSinSena} />}
           <div className="rv-acciones">
             {confirmarSoltar ? (
               <>

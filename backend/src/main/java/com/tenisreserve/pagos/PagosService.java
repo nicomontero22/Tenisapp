@@ -99,7 +99,9 @@ public class PagosService {
             Instant startAt, Instant endAt, List<Parte> shares, String inviteCode, boolean canSplit,
             boolean canCover, List<ReintegroVisible> refunds, boolean testMode,
             /** Lo que se cobra online (precio o seña), si es seña, y lo que queda para pagar en el club. */
-            BigDecimal onlineAmount, boolean deposit, BigDecimal balanceAtClub) {
+            BigDecimal onlineAmount, boolean deposit, BigDecimal balanceAtClub,
+            /** Puntaje alto y el club exime la seña: puede confirmar sin pagar online. Y si ya lo hizo. */
+            boolean canWaiveDeposit, boolean depositWaived) {
     }
 
     /** Un link de Checkout Pro listo para abrir. */
@@ -120,7 +122,7 @@ public class PagosService {
 
     record ReservaPago(UUID id, UUID courtId, UUID userId, String status, BigDecimal price, boolean split,
             OffsetDateTime holdExpiresAt, OffsetDateTime startAt, OffsetDateTime endAt, OffsetDateTime createdAt,
-            String splitInviteCode, BigDecimal onlineAmount, boolean deposit) {
+            String splitInviteCode, BigDecimal onlineAmount, boolean deposit, boolean depositWaived) {
 
         boolean holdVivo(Instant ahora) {
             return "HOLD".equals(status) && holdExpiresAt != null && holdExpiresAt.toInstant().isAfter(ahora);
@@ -199,6 +201,44 @@ public class PagosService {
                 throw ErrorDePago.conflicto("RESERVA_NO_DIVIDIDA", "Esta reserva no está dividida.");
             }
             return partes.stream().filter(p -> p.position() == 2).findFirst().orElseThrow();
+        });
+    }
+
+    /**
+     * Reservar sin seña: si el club exime de la seña a quien tiene puntaje de asistencia alto, quien
+     * reservó confirma el turno sin pagar online y paga todo en el club. Un link que haya abierto
+     * antes queda viejo: si igual lo paga, se le reintegra.
+     */
+    public EstadoDelPago eximirSena(String uid, UUID reservaId) {
+        return tx.execute(s -> {
+            Yo yo = yo(uid);
+            ReservaPago r = reserva(reservaId, true);
+            exigirDueno(r, yo);
+            if (r.depositWaived()) {
+                return armarEstado(r, yo);
+            }
+            exigirHoldVivo(r, reloj.instant());
+            if (r.split()) {
+                throw ErrorDePago.conflicto("RESERVA_DIVIDIDA", "Esta reserva está dividida: cada uno paga su parte.");
+            }
+            if (!puedeEximir(r)) {
+                throw ErrorDePago.conflicto("SIN_EXENCION", "Para este turno el club pide pagar online.");
+            }
+            int pagadas = jdbc.sql("SELECT count(*) FROM payment_shares WHERE booking_id = :b AND status <> 'PENDING'")
+                    .param("b", r.id()).query(Integer.class).single();
+            if (pagadas > 0) {
+                throw ErrorDePago.conflicto("YA_PAGADA", "Esta reserva ya está paga.");
+            }
+            jdbc.sql("UPDATE payment_intents SET status = 'SUPERSEDED' WHERE booking_id = :b AND status = 'OPEN'")
+                    .param("b", r.id()).update();
+            jdbc.sql("""
+                    UPDATE bookings SET online_amount = 0, deposit = false, deposit_waived = true, updated_at = now()
+                    WHERE id = :id
+                    """).param("id", r.id()).update();
+            confirmar(r);
+            log.info("Reserva {} confirmada sin seña (puntaje alto, el club la exime)", r.id());
+            reflejar(r.id());
+            return armarEstado(reserva(r.id(), false), yo);
         });
     }
 
@@ -540,7 +580,7 @@ public class PagosService {
         boolean dueno = yo.id().equals(r.userId());
         // Si todavía no se armó ningún pago, se muestra lo que se cobraría.
         BigDecimal online = r.onlineAmount() != null ? r.onlineAmount() : montoOnline(r);
-        boolean esSena = online.compareTo(r.price()) < 0;
+        boolean esSena = !r.depositWaived() && online.compareTo(r.price()) < 0;
         record ParteVista(UUID id, int position, UUID holderUserId, String holderName, BigDecimal amount,
                 String status, UUID paidBy, String paidByName) {
         }
@@ -552,7 +592,7 @@ public class PagosService {
                 LEFT JOIN users pb ON pb.id = s.paid_by
                 WHERE s.booking_id = :b ORDER BY s.position
                 """).param("b", r.id()).query(ParteVista.class).list();
-        List<Parte> partes = filas.isEmpty()
+        List<Parte> partes = r.depositWaived() ? List.<Parte>of() : filas.isEmpty()
                 ? List.of(new Parte(null, 1, r.userId(), primerNombre(nombre(r.userId())), online, "PENDING",
                         dueno, false, null))
                 : filas.stream().map(p -> new Parte(p.id(), p.position(), p.holderUserId(),
@@ -575,7 +615,8 @@ public class PagosService {
                 dueno && r.split() && vivo ? r.splitInviteCode() : null,
                 dueno && !r.split() && vivo && nadiePago,
                 dueno && r.split() && vivo && rivalPendiente,
-                reintegrosMios, pasarela.esDePrueba(), online, esSena, r.price().subtract(online));
+                reintegrosMios, pasarela.esDePrueba(), online, esSena, r.price().subtract(online),
+                dueno && vivo && !r.split() && nadiePago && puedeEximir(r), r.depositWaived());
     }
 
     /**
@@ -595,6 +636,19 @@ public class PagosService {
                 INSERT INTO payment_shares (booking_id, position, holder_user_id, amount) VALUES (:b, 1, :u, :m)
                 """).param("b", r.id()).param("u", r.userId()).param("m", online).update();
         return partes(r.id());
+    }
+
+    /** El club exime la seña y quien reservó tiene puntaje alto (lo decide solo el servidor). */
+    private boolean puedeEximir(ReservaPago r) {
+        record Exencion(boolean waiveDepositHighScore, int attendanceScore) {
+        }
+        Exencion e = jdbc.sql("""
+                SELECT cl.waive_deposit_high_score, u.attendance_score FROM bookings b
+                JOIN courts co ON co.id = b.court_id JOIN clubs cl ON cl.id = co.club_id JOIN users u ON u.id = b.user_id
+                WHERE b.id = :id
+                """).param("id", r.id()).query(Exencion.class).single();
+        return e.waiveDepositHighScore()
+                && puntaje.requisito(e.attendanceScore()) == RequisitoDePago.DEPOSIT_WAIVABLE;
     }
 
     private BigDecimal montoOnline(ReservaPago r) {
@@ -635,7 +689,7 @@ public class PagosService {
 
     private static final String COLUMNAS_RESERVA = """
             SELECT id, court_id, user_id, status, price, split, hold_expires_at, start_at, end_at, created_at,
-                   split_invite_code, online_amount, deposit FROM bookings
+                   split_invite_code, online_amount, deposit, deposit_waived FROM bookings
             """;
 
     private ReservaPago reserva(UUID id, boolean bloquear) {

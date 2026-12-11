@@ -16,7 +16,7 @@ const TREINTA_MIN = 30 * 60000;
  * la red al medio, cada mitad se pinta cuando su jugador paga, el perímetro es el reloj y abajo
  * están el link para el rival y lo que le toca hacer a cada uno.
  */
-export default function PagoCompartido({ estado, recargar, onCerrar }) {
+export default function PagoCompartido({ estado, recargar, onCerrar, rechazado = false }) {
   const ahora = useAhora(500, estado?.bookingStatus === 'HOLD');
   const [ocupado, setOcupado] = useState(null);
   const [error, setError] = useState(null);
@@ -107,6 +107,9 @@ export default function PagoCompartido({ estado, recargar, onCerrar }) {
       <div aria-live="polite" className="rv-solo-lectores">{titulo}</div>
       <h2 id="rv-hoja-titulo" className="rv-hoja__titulo">{titulo}</h2>
       <p className="rv-hoja__bajada">{bajada}</p>
+      {rechazado && enHold && (
+        <p className="rv-nota pg-rechazado" role="status">El último pago no pasó y no se cobró nada. Podés probar de nuevo con otro medio.</p>
+      )}
 
       <ol className="pg-marcador" aria-label="Las dos mitades">
         {estado.shares.map((p) => (
