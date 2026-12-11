@@ -1,0 +1,27 @@
+# Fase 8 · Escaneo OWASP ZAP (baseline: pasivo, no ataca). A mano, contra el entorno que se indique.
+name: Escaneo OWASP ZAP
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: URL a escanear (la web o la API, https)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar la URL
+        env:
+          URL: ${{ inputs.url }}
+        run: |
+          [[ "$URL" =~ ^https://[A-Za-z0-9.-]+(/.*)?$ ]] || { echo "La URL tiene que empezar con https://"; exit 1; }
+      - uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: ${{ inputs.url }}
+          allow_issue_writing: false
+          fail_action: false
