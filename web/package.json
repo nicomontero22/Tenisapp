@@ -10,6 +10,7 @@
     "@react-google-maps/api": "^2.20.8",
     "axios": "^1.13.4",
     "date-fns": "^4.1.0",
+    "firebase": "^12.19.0",
     "framer-motion": "^11.18.2",
     "react": "^18.3.1",
     "react-calendar": "^6.0.0",
@@ -47,5 +48,8 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "react-scripts": "5.0.1"
+  },
+  "overrides": {
+    "websocket-driver": "^0.8.3"
   }
 }

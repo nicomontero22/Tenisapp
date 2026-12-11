@@ -1,307 +1,163 @@
+// Fase 1 · Entrar. Una cancha de polvo de ladrillo de noche: al tocar "Seguir con Google" se
+// prenden los reflectores uno por uno y la pelota empieza a pelotear. Solo Google, sin contraseñas.
 import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
-import './AuthPages.css';
+import '../../sesion/sesion.css';
 
-const LoginPage = ({ onSwitchToRegister }) => {
-    const [loginMethod, setLoginMethod] = useState('social');
-    const [formData, setFormData] = useState({ email: '', password: '' });
-    const [loading, setLoading] = useState({ google: false, facebook: false, email: false });
-    const [error, setError] = useState('');
-    const [needsVerification, setNeedsVerification] = useState(false);
-    const { loginWithGoogle, loginWithFacebook, loginWithEmail, resendVerificationEmail } = useAuth();
+const LogoGoogle = () => (
+  <svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+);
 
-    const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-        setError('');
-    };
+/** Cancha vista desde la tribuna, con cuatro reflectores. `luz` va de 0 (apagada) a 1. */
+function CanchaDeNoche({ luz, quieto }) {
+  const reflectores = [
+    { x: 40, y: 70, d: 0, a: [170, 300], b: [380, 300] }, { x: 360, y: 70, d: 0.15, a: [20, 300], b: [230, 300] },
+    { x: 6, y: 250, d: 0.3, a: [200, 92], b: [290, 300] }, { x: 394, y: 250, d: 0.45, a: [110, 300], b: [200, 92] },
+  ];
+  return (
+    <svg className="ss-cancha" viewBox="0 0 400 320" aria-hidden="true" preserveAspectRatio="xMidYMax meet">
+      <defs>
+        <linearGradient id="ss-ladrillo" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7a3a22" />
+          <stop offset="1" stopColor="#c4572f" />
+        </linearGradient>
+        <radialGradient id="ss-cono" cx="0.5" cy="0" r="1">
+          <stop offset="0" stopColor="#fff6d6" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#fff6d6" stopOpacity="0" />
+        </radialGradient>
+        <filter id="ss-grano">
+          <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="7" />
+          <feColorMatrix values="0 0 0 0 0.95  0 0 0 0 0.6  0 0 0 0 0.45  0 0 0 0.22 0" />
+          <feComposite in2="SourceGraphic" operator="in" />
+        </filter>
+      </defs>
 
-    const handleGoogleLogin = async () => {
-        setError('');
-        setLoading({ ...loading, google: true });
-        const result = await loginWithGoogle();
-        setLoading({ ...loading, google: false });
-        if (!result.success) {
-            setError(result.error || 'Error al iniciar sesión con Google');
-        }
-    };
+      {/* Polvo de ladrillo en perspectiva */}
+      <motion.g animate={{ opacity: 0.35 + luz * 0.65 }} transition={{ duration: 0.8 }}>
+        <polygon points="110,92 290,92 380,310 20,310" fill="url(#ss-ladrillo)" />
+        <polygon points="110,92 290,92 380,310 20,310" filter="url(#ss-grano)" />
+        <g stroke="#f7efe2" strokeWidth="2.2" fill="none" strokeLinejoin="round" opacity="0.92">
+          <polygon points="122,100 278,100 360,300 40,300" />
+          <line x1="142" y1="100" x2="88" y2="300" />
+          <line x1="258" y1="100" x2="312" y2="300" />
+          <line x1="132" y1="148" x2="268" y2="148" />
+          <line x1="104" y1="236" x2="296" y2="236" />
+          <line x1="200" y1="148" x2="200" y2="236" />
+        </g>
+        {/* Red */}
+        <g>
+          <line x1="98" y1="178" x2="302" y2="178" stroke="#10261f" strokeWidth="9" opacity="0.55" />
+          <line x1="98" y1="174" x2="302" y2="174" stroke="#f7efe2" strokeWidth="2.5" />
+          <line x1="98" y1="158" x2="98" y2="182" stroke="#e8e1d2" strokeWidth="3" />
+          <line x1="302" y1="158" x2="302" y2="182" stroke="#e8e1d2" strokeWidth="3" />
+        </g>
+      </motion.g>
 
-    const handleFacebookLogin = async () => {
-        setError('');
-        setLoading({ ...loading, facebook: true });
-        const result = await loginWithFacebook();
-        setLoading({ ...loading, facebook: false });
-        if (!result.success) {
-            setError(result.error || 'Error al iniciar sesión con Facebook');
-        }
-    };
+      {/* Conos de luz */}
+      {reflectores.map((r, i) => (
+        <g key={i}>
+          <motion.polygon
+            points={`${r.x},${r.y} ${r.a.join(',')} ${r.b.join(',')}`}
+            fill="url(#ss-cono)"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: luz ? 0.55 : 0 }}
+            transition={{ delay: quieto ? 0 : r.d, duration: quieto ? 0 : 0.35 }}
+            style={{ mixBlendMode: 'screen' }}
+          />
+          <line x1={r.x} y1={r.y} x2={r.x} y2={r.y - 60} stroke="#1d3a31" strokeWidth="3" />
+          <motion.circle
+            cx={r.x} cy={r.y} r="6"
+            initial={false}
+            animate={{ fill: luz ? '#fffbe6' : '#2c4a40', filter: luz ? 'drop-shadow(0 0 10px #fff6d6)' : 'none' }}
+            transition={{ delay: quieto ? 0 : r.d, duration: 0.2 }}
+          />
+        </g>
+      ))}
 
-    const handleEmailLogin = async (e) => {
-        e.preventDefault();
-        setError('');
-        setNeedsVerification(false);
+      {/* Pelota peloteando de fondo a fondo */}
+      {!quieto && (
+        <motion.circle
+          r="5.5" fill="#d8f34a"
+          style={{ filter: 'drop-shadow(0 0 6px rgba(216,243,74,.8))' }}
+          animate={{ cx: [150, 245, 150], cy: [120, 280, 120], r: [4, 7, 4] }}
+          transition={{ duration: luz ? 1.6 : 3.2, repeat: Infinity, ease: 'easeInOut' }}
+        />
+      )}
+    </svg>
+  );
+}
 
-        if (!formData.email || !formData.password) {
-            setError('Por favor completa todos los campos');
-            return;
-        }
+const LoginPage = () => {
+  const { loginWithGoogle, entrando, error, modoPrueba } = useAuth();
+  const quieto = useReducedMotion();
+  const [rolDePrueba, setRolDePrueba] = useState('PLAYER');
+  const [encima, setEncima] = useState(false);
 
-        setLoading({ ...loading, email: true });
-        const result = await loginWithEmail(formData.email, formData.password);
-        setLoading({ ...loading, email: false });
+  const luz = entrando ? 1 : encima ? 0.6 : 0;
 
-        if (!result.success) {
-            if (result.needsVerification) {
-                setNeedsVerification(true);
-                setError('Tu email aún no está verificado. Revisa tu bandeja de entrada.');
-            } else {
-                setError(result.error || 'Credenciales inválidas');
-            }
-        }
-    };
+  return (
+    <main className="ss-noche">
 
-    const handleResendVerification = async () => {
-        setLoading({ ...loading, email: true });
-        const result = await resendVerificationEmail(formData.email);
-        setLoading({ ...loading, email: false });
+      <motion.section
+        className="ss-entrada"
+        initial={quieto ? false : { opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 160, damping: 22 }}
+      >
+        <p className="ss-marca">TenisReserve</p>
+        <h1 className="ss-titulo">
+          Prendé la <span className="ss-optico">luz</span>.<br />La cancha es tuya.
+        </h1>
+        <p className="ss-bajada">
+          Entrá con Google y reservá en segundos. Mientras pagás, el turno queda a tu nombre.
+        </p>
 
-        if (result.success) {
-            setError('✓ Email de verificación reenviado. Revisa tu bandeja de entrada.');
-        } else {
-            setError(result.error);
-        }
-    };
+        <motion.button
+          type="button"
+          className="ss-google"
+          onClick={() => loginWithGoogle({ rolDePrueba })}
+          onHoverStart={() => setEncima(true)}
+          onHoverEnd={() => setEncima(false)}
+          onFocus={() => setEncima(true)}
+          onBlur={() => setEncima(false)}
+          whileTap={{ scale: 0.97 }}
+          disabled={entrando}
+          aria-busy={entrando}
+        >
+          <LogoGoogle />
+          <span>{entrando ? 'Prendiendo las luces…' : 'Seguir con Google'}</span>
+        </motion.button>
 
-    return (
-        <div className="auth-page">
-            <div className="auth-container-center">
-                {/* Logo */}
-                <div className="auth-logo-section">
-                    <div className="logo-container-large">
-                        <svg width="80" height="80" viewBox="0 0 80 80" fill="none">
-                            <circle cx="40" cy="40" r="35" fill="#FFD700" stroke="#00A86B" strokeWidth="4" />
-                            <path d="M20 40 Q40 20 60 40 Q40 60 20 40" stroke="#00A86B" strokeWidth="4" fill="none" />
-                        </svg>
-                    </div>
-                    <h1 className="brand-title">Tennis Booking</h1>
-                    <p className="brand-subtitle">Reservá canchas, desafiá jugadores y mejorá tu ranking</p>
-                </div>
+        {error && <p className="ss-error" role="alert">{error}</p>}
 
-                {/* Tarjeta de Login */}
-                <div className="auth-card">
-                    <div className="auth-card-header">
-                        <h2>Iniciar Sesión</h2>
-                        <p>Ingresá con tu cuenta existente</p>
-                    </div>
-
-                    {/* Toggle método de login */}
-                    <div className="login-method-toggle">
-                        <button
-                            className={`method-btn ${loginMethod === 'social' ? 'active' : ''}`}
-                            onClick={() => setLoginMethod('social')}
-                        >
-                            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M10 0C4.477 0 0 4.477 0 10s4.477 10 10 10 10-4.477 10-10S15.523 0 10 0zm0 18c-4.411 0-8-3.589-8-8s3.589-8 8-8 8 3.589 8 8-3.589 8-8 8z" />
-                            </svg>
-                            Google / Facebook
-                        </button>
-                        <button
-                            className={`method-btn ${loginMethod === 'email' ? 'active' : ''}`}
-                            onClick={() => setLoginMethod('email')}
-                        >
-                            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
-                                <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
-                            </svg>
-                            Email / Contraseña
-                        </button>
-                    </div>
-
-                    {error && (
-                        <div className={`alert ${needsVerification ? 'alert-warning' : 'alert-error'}`}>
-                            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                            </svg>
-                            {error}
-                        </div>
-                    )}
-
-                    {needsVerification && (
-                        <button onClick={handleResendVerification} className="btn-link" disabled={loading.email}>
-                            Reenviar email de verificación
-                        </button>
-                    )}
-
-                    {/* Login Social */}
-                    {loginMethod === 'social' && (
-                        <div className="social-login-buttons">
-                            <button
-                                onClick={handleGoogleLogin}
-                                disabled={loading.google || loading.facebook}
-                                className="btn-social-large google"
-                            >
-                                {loading.google ? (
-                                    <>
-                                        <span className="spinner"></span>
-                                        <span>Conectando...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <svg width="24" height="24" viewBox="0 0 24 24">
-                                            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                                            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                                            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                                            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                                        </svg>
-                                        <span>Continuar con Google</span>
-                                    </>
-                                )}
-                            </button>
-
-                            <button
-                                onClick={handleFacebookLogin}
-                                disabled={loading.google || loading.facebook}
-                                className="btn-social-large facebook"
-                            >
-                                {loading.facebook ? (
-                                    <>
-                                        <span className="spinner"></span>
-                                        <span>Conectando...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <svg width="24" height="24" viewBox="0 0 24 24" fill="#1877F2">
-                                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                                        </svg>
-                                        <span>Continuar con Facebook</span>
-                                    </>
-                                )}
-                            </button>
-                        </div>
-                    )}
-
-                    {/* Login Email */}
-                    {loginMethod === 'email' && (
-                        <form onSubmit={handleEmailLogin} className="email-login-form">
-                            <div className="form-group">
-                                <label htmlFor="email">Email</label>
-                                <input
-                                    type="email"
-                                    id="email"
-                                    name="email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    placeholder="tu@email.com"
-                                    className="form-input"
-                                    required
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label htmlFor="password">Contraseña</label>
-                                <input
-                                    type="password"
-                                    id="password"
-                                    name="password"
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    placeholder="••••••••"
-                                    className="form-input"
-                                    required
-                                />
-                            </div>
-
-                            <div className="form-options">
-                                <label className="checkbox-label">
-                                    <input type="checkbox" />
-                                    <span>Recordarme</span>
-                                </label>
-                                <a href="/forgot-password" className="link-primary">¿Olvidaste tu contraseña?</a>
-                            </div>
-
-                            <button type="submit" className="btn-primary btn-block" disabled={loading.email}>
-                                {loading.email ? (
-                                    <>
-                                        <span className="spinner"></span>
-                                        Iniciando sesión...
-                                    </>
-                                ) : (
-                                    'Iniciar Sesión'
-                                )}
-                            </button>
-                        </form>
-                    )}
-
-                    {/* Cuentas de prueba */}
-                    <div style={{
-                        background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px',
-                        padding: '14px', marginTop: '16px', fontSize: '12px', color: '#166534'
-                    }}>
-                        <strong style={{ display: 'block', marginBottom: '6px' }}>🧪 Cuentas de prueba:</strong>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span>🎾 Jugador: <strong>jugador@test.com</strong> / 123456</span>
-                            <span>🏢 Club: <strong>club@test.com</strong> / 123456</span>
-                            <span>👑 CEO: <strong>ceo@tennisbooking.com</strong> / ceo2025</span>
-                        </div>
-                    </div>
-
-                    <div className="auth-divider">
-                        <span>Inicio de sesión seguro</span>
-                    </div>
-
-                    <div className="auth-footer">
-                        <p>
-                            ¿No tienes cuenta?{' '}
-                            <button onClick={onSwitchToRegister} className="link-primary">
-                                Regístrate gratis
-                            </button>
-                        </p>
-                    </div>
-                </div>
-
-                {/* Features */}
-                <div className="features-grid">
-                    <div className="feature-card">
-                        <div className="feature-icon">
-                            <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
-                                <path d="M16 3l3 6h6l-4.5 4.5 1.5 6-6-3-6 3 1.5-6L7 9h6l3-6z" />
-                            </svg>
-                        </div>
-                        <h3>Reservas al instante</h3>
-                        <p>Encontrá y reservá canchas disponibles en tiempo real</p>
-                    </div>
-
-                    <div className="feature-card">
-                        <div className="feature-icon">
-                            <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
-                                <path d="M16 7a3 3 0 100-6 3 3 0 000 6zM16 28a3 3 0 100-6 3 3 0 000 6zM7 16a3 3 0 100-6 3 3 0 000 6zM25 16a3 3 0 100-6 3 3 0 000 6z" />
-                            </svg>
-                        </div>
-                        <h3>Comunidad activa</h3>
-                        <p>Conectá con jugadores de tu nivel</p>
-                    </div>
-
-                    <div className="feature-card">
-                        <div className="feature-icon">
-                            <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor">
-                                <path d="M28 8H4a2 2 0 00-2 2v12a2 2 0 002 2h24a2 2 0 002-2V10a2 2 0 00-2-2z" />
-                            </svg>
-                        </div>
-                        <h3>Estadísticas detalladas</h3>
-                        <p>Seguí tu progreso y escalá en el ranking</p>
-                    </div>
-                </div>
-
-                <div className="auth-footer-text">
-                    <p>
-                        Al continuar, aceptás nuestros{' '}
-                        <a href="/terms" className="link-primary">Términos de Servicio</a>
-                        {' '}y{' '}
-                        <a href="/privacy" className="link-primary">Política de Privacidad</a>
-                    </p>
-                </div>
+        {modoPrueba && (
+          <div className="ss-prueba">
+            <span className="ss-chip">Modo prueba</span>
+            <span>Sin Firebase configurado. Entrás con una cuenta simulada como</span>
+            <div className="ss-segmento" role="radiogroup" aria-label="Probar como">
+              {[['PLAYER', 'jugador'], ['CLUB_ADMIN', 'club']].map(([valor, nombre]) => (
+                <button
+                  key={valor} type="button" role="radio" aria-checked={rolDePrueba === valor}
+                  className={rolDePrueba === valor ? 'activo' : ''}
+                  onClick={() => setRolDePrueba(valor)}
+                >{nombre}</button>
+              ))}
             </div>
-        </div>
-    );
+          </div>
+        )}
+
+        <p className="ss-letra-chica">De tu cuenta de Google solo usamos tu nombre, tu email y tu foto.</p>
+      </motion.section>
+
+      <CanchaDeNoche luz={luz} quieto={quieto} />
+    </main>
+  );
 };
 
 export default LoginPage;

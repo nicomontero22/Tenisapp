@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.tenisreserve.avisos.AvisosDeReserva;
 import com.tenisreserve.canchas.Turno;
 import com.tenisreserve.club.Auditoria;
 import com.tenisreserve.espejo.EspejoEnVivo;
@@ -46,6 +47,7 @@ public class ReservasService {
     private final EspejoEnVivo espejo;
     private final Reintegros reintegros;
     private final Auditoria auditoria;
+    private final AvisosDeReserva avisos;
     private final Duration duracionHold;
     private final int maxHolds;
     private final boolean exigirTelefono;
@@ -55,7 +57,8 @@ public class ReservasService {
     public ReservasService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, Apoyo apoyo,
             CandadoDeTurno candados, LimiteDeReservas limite, ConsultaDeReservas consulta,
             ListaDeEsperaService lista, PuntajeDeAsistencia puntaje, EspejoEnVivo espejo, Reintegros reintegros,
-            Auditoria auditoria, @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
+            Auditoria auditoria, AvisosDeReserva avisos,
+            @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
             @Value("${app.reservas.max-holds-por-usuario:2}") int maxHolds,
             @Value("${app.reservas.exigir-telefono-verificado:false}") boolean exigirTelefono,
             @Value("${app.admin.exigir-doble-verificacion:true}") boolean exigirDobleVerificacion) {
@@ -71,6 +74,7 @@ public class ReservasService {
         this.puntaje = puntaje;
         this.espejo = espejo;
         this.reintegros = reintegros;
+        this.avisos = avisos;
         this.duracionHold = duracionHold;
         this.maxHolds = maxHolds;
         this.exigirTelefono = exigirTelefono;
@@ -200,6 +204,8 @@ public class ReservasService {
         if (tarde && cancelaElDueno) {
             puntaje.registrar(f.userId(), id, Hecho.LATE_CANCELLATION);
         }
+        // Fase 5: avisa a los demás jugadores (y a todos si canceló el club).
+        avisos.cancelada(id, quien, !cancelaElDueno, ahora);
         // Fase 4: dentro del plazo (o si cancela el club) se devuelve lo pagado; tarde, no. Una seña
         // no se devuelve nunca cuando cancela el jugador (así lo decidió Nico, 11/12).
         boolean esSena = jdbc.sql("SELECT deposit FROM bookings WHERE id = :id").param("id", id)

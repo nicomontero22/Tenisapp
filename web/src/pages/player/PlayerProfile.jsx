@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import SocialFeed from './SocialFeed';
 import MyBookings from './MyBookings';
+import FichaDeJugador from '../../sesion/FichaDeJugador';
 import './PlayerProfile.css';
 
 const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
@@ -9,6 +10,7 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
     const [activeSection, setActiveSection] = useState('stats');
     const [isEditing, setIsEditing] = useState(false);
     const [editData, setEditData] = useState({});
+    const [editandoFicha, setEditandoFicha] = useState(false);
 
     // Si es vista pública, usar viewingPlayer; si no, usar user propio
     const player = isPublicView ? viewingPlayer : user;
@@ -80,7 +82,7 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
             advanced: '⭐ Avanzado',
             professional: '🏆 Profesional'
         };
-        return map[level] || level || '—';
+        return map[String(level || '').toLowerCase()] || level || '—';
     };
 
     const getCourtLabel = (court) => {
@@ -104,9 +106,13 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
         setIsEditing(true);
     };
 
+    const [errorEdicion, setErrorEdicion] = useState(null);
+
     const saveEdit = async () => {
-        await updateProfile(editData);
-        setIsEditing(false);
+        setErrorEdicion(null);
+        const r = await updateProfile(editData);
+        if (r?.success) setIsEditing(false);
+        else setErrorEdicion(r?.error || 'No se pudo guardar. Probá de nuevo.');
     };
 
     const handleAvatarChange = () => {
@@ -127,6 +133,7 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
 
     return (
         <div className="player-profile-page">
+            {editandoFicha && <FichaDeJugador modo="editar" onListo={() => setEditandoFicha(false)} />}
             {/* Profile Header */}
             <div className="profile-header">
                 <div className="profile-header-bg" />
@@ -181,6 +188,9 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
                     {/* Action Buttons */}
                     {!isPublicView && (
                         <div className="profile-actions">
+                            <button className="btn-edit-profile" onClick={() => setEditandoFicha(true)}>
+                                Tu ficha: teléfono y nivel
+                            </button>
                             <button className="btn-edit-profile" onClick={startEditing}>
                                 ✏️ Editar Perfil
                             </button>
@@ -398,10 +408,10 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
                                 <label>Nivel</label>
                                 <div className="edit-options-row">
                                     {[
-                                        { v: 'beginner', l: '🌱 Principiante' },
-                                        { v: 'intermediate', l: '📈 Intermedio' },
-                                        { v: 'advanced', l: '⭐ Avanzado' },
-                                        { v: 'professional', l: '🏆 Pro' }
+                                        { v: 'BEGINNER', l: '🌱 Principiante' },
+                                        { v: 'INTERMEDIATE', l: '📈 Intermedio' },
+                                        { v: 'ADVANCED', l: '⭐ Avanzado' },
+                                        { v: 'PROFESSIONAL', l: '🏆 Pro' }
                                     ].map(o => (
                                         <button key={o.v}
                                             className={`edit-option ${editData.skillLevel === o.v ? 'active' : ''}`}
@@ -412,6 +422,7 @@ const PlayerProfile = ({ isPublicView = false, viewingPlayer = null }) => {
                             </div>
                         </div>
 
+                        {errorEdicion && <p className="edit-error" role="alert" style={{ color: '#c2412d', margin: '0 20px 12px' }}>{errorEdicion}</p>}
                         <div className="edit-modal-footer">
                             <button className="btn-cancel-edit" onClick={() => setIsEditing(false)}>
                                 Cancelar
