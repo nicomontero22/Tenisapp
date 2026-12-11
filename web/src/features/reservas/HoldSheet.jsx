@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
 import CanchaReloj from './CanchaReloj';
 import { useAhora, useReservaEnVivo } from './enVivo';
-import { api } from './api';
+import { api, modoDemo } from './api';
+import EleccionDePago from '../pagos/EleccionDePago';
+import { PagoCompartidoEnVivo } from '../pagos/PagoCompartido';
 import { diaLargo, hora, mmss, precio, SUPERFICIES } from './formato';
 
 export const resorte = { type: 'spring', stiffness: 300, damping: 30, mass: 1 };
@@ -10,8 +12,6 @@ export const resorte = { type: 'spring', stiffness: 300, damping: 30, mass: 1 };
 const TONO = { CLAY: 'clay', HARD: 'hard', GRASS: 'grass' };
 const PAGO = {
   FULL: 'Por tu historial de asistencia, este turno se paga completo por adelantado.',
-  DEPOSIT: 'Se paga una seña para confirmar.',
-  DEPOSIT_WAIVABLE: 'Tenés asistencia perfecta: el club puede eximirte la seña.',
 };
 
 /** Hoja con el turno: confirmar, reloj del HOLD en vivo, y qué pasa cuando vence o se suelta. */
@@ -47,8 +47,17 @@ function Contenido({ pedido, reservaInicial, onCerrar, onCambio }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(null);
   const [confirmarSoltar, setConfirmarSoltar] = useState(false);
+  // Fase 4: si la reserva ya está dividida, se muestra el pago compartido en vez del reloj.
+  const [compartido, setCompartido] = useState(null);
 
   useEffect(() => { if (reserva && onCambio) onCambio(reserva); }, [reserva?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!reserva?.id || reserva.status !== 'HOLD') return undefined;
+    let vivo = true;
+    api.estadoPago(reserva.id).then((e) => vivo && e?.split && setCompartido(e)).catch(() => {});
+    return () => { vivo = false; };
+  }, [reserva?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tomar = async () => {
     setOcupado(true);
@@ -119,16 +128,20 @@ function Contenido({ pedido, reservaInicial, onCerrar, onCambio }) {
     );
   }
 
+  if (compartido) {
+    return <PagoCompartidoEnVivo reservaId={reserva.id} inicial={compartido} onCerrar={onCerrar} />;
+  }
+
   return (
     <EstadoDeReserva
-      reserva={reserva} ocupado={ocupado} error={error}
+      reserva={reserva} ocupado={ocupado} error={error} onDividida={setCompartido}
       confirmarSoltar={confirmarSoltar} setConfirmarSoltar={setConfirmarSoltar}
       onSoltar={soltar} onCerrar={onCerrar}
     />
   );
 }
 
-function EstadoDeReserva({ reserva, ocupado, error, confirmarSoltar, setConfirmarSoltar, onSoltar, onCerrar }) {
+function EstadoDeReserva({ reserva, ocupado, error, confirmarSoltar, setConfirmarSoltar, onSoltar, onCerrar, onDividida }) {
   // Mientras la hoja se va, el reloj se detiene: no re-renderizar durante la salida.
   const presente = useIsPresent();
   const ahora = useAhora(250, presente && reserva.status === 'HOLD');
@@ -156,7 +169,7 @@ function EstadoDeReserva({ reserva, ocupado, error, confirmarSoltar, setConfirma
     bajada = 'Nos vemos en la cancha.';
   } else {
     titulo = 'El turno es tuyo';
-    bajada = 'Pagá antes de que se borren las líneas.';
+    bajada = 'Pagalo entero o dividilo con tu rival antes de que se borren las líneas.';
   }
 
   return (
@@ -186,29 +199,26 @@ function EstadoDeReserva({ reserva, ocupado, error, confirmarSoltar, setConfirma
         </div>
         <div className="rv-ticket__precio">{precio(reserva.price)}</div>
       </div>
-      {enHold && !vencido && reserva.paymentRequirement && (
+      {enHold && !vencido && PAGO[reserva.paymentRequirement] && (
         <p className={`rv-nota rv-nota--${reserva.paymentRequirement.toLowerCase()}`}>{PAGO[reserva.paymentRequirement]}</p>
       )}
       <AvisoError error={error} />
       {enHold && !vencido ? (
-        <div className="rv-acciones">
-          {confirmarSoltar ? (
-            <>
-              <button type="button" className="rv-boton rv-boton--fantasma" onClick={() => setConfirmarSoltar(false)}>Mejor no</button>
-              <button type="button" className="rv-boton rv-boton--peligro" disabled={ocupado} onClick={onSoltar}>
-                {ocupado ? 'Soltando…' : 'Sí, soltar'}
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="rv-boton rv-boton--fantasma" onClick={() => setConfirmarSoltar(true)}>Soltar turno</button>
-              <button type="button" className="rv-boton rv-boton--primario rv-boton--grande" disabled title="El pago con Mercado Pago llega en la próxima fase">
-                Pagar y confirmar
-                <small>Mercado Pago · muy pronto</small>
-              </button>
-            </>
-          )}
-        </div>
+        <>
+          {!confirmarSoltar && <EleccionDePago reserva={reserva} modoPrueba={modoDemo} onDividida={onDividida} />}
+          <div className="rv-acciones">
+            {confirmarSoltar ? (
+              <>
+                <button type="button" className="rv-boton rv-boton--fantasma" onClick={() => setConfirmarSoltar(false)}>Mejor no</button>
+                <button type="button" className="rv-boton rv-boton--peligro" disabled={ocupado} onClick={onSoltar}>
+                  {ocupado ? 'Soltando…' : 'Sí, soltar'}
+                </button>
+              </>
+            ) : (
+              <button type="button" className="rv-boton rv-boton--chico pg-soltar" onClick={() => setConfirmarSoltar(true)}>Soltar turno</button>
+            )}
+          </div>
+        </>
       ) : (
         <div className="rv-acciones">
           <button type="button" className="rv-boton rv-boton--primario" onClick={() => onCerrar(vencido ? 'otro' : undefined)}>

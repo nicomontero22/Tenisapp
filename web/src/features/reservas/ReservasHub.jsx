@@ -7,6 +7,8 @@ import ListaDeEspera from './ListaDeEspera';
 import MisReservas from './MisReservas';
 import { useEsperasEnVivo } from './enVivo';
 import { hora } from './formato';
+import PantallaDePago from '../pagos/PantallaDePago';
+import { alCambiarRuta, rutaDePago } from '../pagos/navegacion';
 import './reservas.css';
 
 const PESTANAS = [
@@ -15,7 +17,7 @@ const PESTANAS = [
   { id: 'espera', texto: 'En espera' },
 ];
 
-/** Fase 3: reservar con HOLD, ver mis reservas y la lista de espera, todo en un lugar. */
+/** Fases 3 y 4: reservar con HOLD, pagar (entero o a medias), mis reservas y lista de espera. */
 export default function ReservasHub() {
   const [pestana, setPestana] = useState('reservar');
   const [hoja, setHoja] = useState({ abierta: false });
@@ -37,6 +39,9 @@ export default function ReservasHub() {
       });
     }
   }, [ofertas]);
+
+  // Al ir al checkout (o volver de él) la hoja del turno se cierra: manda la pantalla de pago.
+  useEffect(() => alCambiarRuta(() => { if (rutaDePago()) setHoja({ abierta: false }); }), []);
 
   useEffect(() => {
     if (!aviso) return undefined;
@@ -123,6 +128,8 @@ export default function ReservasHub() {
           )}
         </motion.main>
       </AnimatePresence>
+
+      <PantallaDePago onTermino={() => setVersion((v) => v + 1)} />
 
       <HoldSheet abierta={hoja.abierta} pedido={hoja.pedido} reservaInicial={hoja.reservaInicial}
         onCerrar={cerrarHoja} />

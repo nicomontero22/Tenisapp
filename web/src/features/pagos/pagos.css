@@ -1,0 +1,143 @@
+/* Fase 4 · Pagos. Misma dirección que la Fase 3 ("cancha de noche y polvo de ladrillo"):
+   la cancha partida por la red es el pago compartido, la marca de la pelota en el polvo es el
+   resultado y la invitación es una entrada con troquel. */
+
+/* ---------- Elegir cómo pagar ---------- */
+.pg-eleccion { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 6px; }
+.pg-eleccion .rv-aviso { grid-column: 1 / -1; }
+.rv-hoja .pg-carta {
+  display: grid; justify-items: start; gap: 2px; text-align: left; padding: 14px 14px 12px;
+  border-radius: 20px; background: var(--rv-papel, #f3eee4); box-shadow: var(--rv-neo-chico);
+  transition: box-shadow 0.2s;
+}
+.rv-hoja .pg-carta:hover { box-shadow: var(--rv-neo); }
+.rv-hoja .pg-carta--todo { background: #10261f; color: #f2f5ec; box-shadow: 0 16px 30px -16px rgba(16, 38, 31, 0.9); }
+.pg-carta__arte { width: 100%; height: 46px; margin-bottom: 8px; }
+.pg-carta__arte rect { fill: none; stroke: currentColor; stroke-opacity: 0.35; stroke-width: 1.2; }
+.pg-carta__arte path { fill: none; stroke: #fff; stroke-opacity: 0.8; stroke-width: 1; }
+.pg-carta__arte .is-llena { fill: var(--rv-ladrillo, #c4572f); stroke: none; }
+.pg-carta__arte .is-vacia { fill: none; stroke-dasharray: 2 2; stroke: currentColor; }
+.pg-carta__arte .is-red { stroke: currentColor; stroke-opacity: 0.9; stroke-width: 1.6; }
+.pg-carta__arte .is-pelota { fill: var(--rv-optico, #d8f34a); filter: drop-shadow(0 0 3px rgba(216, 243, 74, 0.9)); animation: pg-rebote 1.4s ease-in-out infinite; }
+.pg-carta__titulo { font-family: var(--rv-display); font-weight: 800; font-size: 19px; letter-spacing: -0.01em; }
+.pg-carta__monto { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pg-carta__monto small, .pg-carta > small { font-size: 11px; font-weight: 600; opacity: 0.7; }
+.rv-hoja .pg-soltar { color: var(--rv-tenue); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- La cancha partida ---------- */
+.pg-escenario { position: relative; width: 100%; max-width: 440px; margin: 4px auto 0; }
+.pg-cancha { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: 0 22px 40px -22px rgba(16, 38, 31, 0.75); }
+.pg-cancha__piso { fill: #173d31; }
+.pg-mitad__ladrillo { fill: var(--rv-ladrillo, #c4572f); }
+.pg-mitad.is-vacia .pg-ficha__moneda { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.6); stroke-width: 0.12; stroke-dasharray: 0.45 0.3; }
+.pg-ficha__moneda { fill: #f2f5ec; stroke: none; }
+.pg-mitad--pagada .pg-ficha__moneda { fill: var(--rv-optico, #d8f34a); }
+.pg-mitad--devuelta .pg-ficha__moneda { fill: rgba(255, 255, 255, 0.25); }
+.pg-ficha__onda { fill: none; stroke: var(--rv-optico, #d8f34a); stroke-width: 0.18; transform-origin: center; transform-box: fill-box; animation: pg-onda 1.8s ease-out infinite; }
+.pg-ficha__inicial { font: 800 1.6px var(--rv-display, sans-serif); fill: #10261f; }
+.pg-mitad.is-vacia .pg-ficha__inicial { fill: rgba(255, 255, 255, 0.8); }
+.pg-ficha__nombre { font: 700 0.95px 'Inter', sans-serif; fill: rgba(255, 255, 255, 0.92); letter-spacing: 0.04em; }
+.pg-cancha__lineas { fill: none; stroke: rgba(255, 255, 255, 0.7); stroke-width: 0.12; }
+.pg-cancha__fantasma { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 0.14; stroke-dasharray: 0.3 0.3; }
+.pg-cancha__reloj { fill: none; stroke: #fff; stroke-width: 0.2; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
+.pg-escenario.is-urgente .pg-cancha__reloj { stroke: var(--rv-optico, #d8f34a); }
+.pg-cancha__red { stroke: #f2f5ec; stroke-width: 0.28; stroke-dasharray: 0.25 0.12; }
+.pg-cancha__pelota { fill: var(--rv-optico, #d8f34a); filter: drop-shadow(0 0 0.5px rgba(216, 243, 74, 0.9)); }
+.pg-cancha__pelota.is-quieta { animation: pg-brillo 1.6s ease-in-out infinite; }
+.pg-cancha.is-apagada { filter: grayscale(0.85) brightness(0.8); }
+.pg-escenario__reloj {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  padding: 4px 12px; border-radius: 999px; background: #10261f; color: #f2f5ec;
+  font: 800 15px var(--rv-display); font-variant-numeric: tabular-nums; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+}
+.pg-escenario.is-urgente .pg-escenario__reloj { background: var(--rv-optico, #d8f34a); color: #10261f; animation: rv-pulso 1.2s infinite; }
+
+/* Acciones apiladas: pagar mi mitad arriba, cubrir abajo. */
+.pg-compartido .rv-acciones { flex-direction: column; align-items: stretch; }
+.pg-compartido .rv-acciones .rv-boton { width: 100%; }
+
+/* Marcador de las dos mitades. */
+.pg-marcador { list-style: none; margin: 4px 0 0; padding: 0; width: 100%; display: grid; gap: 8px; }
+.pg-marcador__fila {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; text-align: left;
+  padding: 10px 14px; border-radius: 14px; background: rgba(16, 38, 31, 0.05);
+}
+.pg-marcador__fila.is-paid { background: rgba(196, 87, 47, 0.12); }
+.pg-marcador__quien { font-weight: 700; }
+.pg-marcador__quien small { font-weight: 500; color: var(--rv-tenue); }
+.pg-marcador__monto { font-variant-numeric: tabular-nums; color: var(--rv-tinta-2); }
+.pg-marcador__estado { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--rv-tenue); }
+.pg-marcador__fila.is-paid .pg-marcador__estado { color: var(--rv-ladrillo); }
+
+/* Link para el rival. */
+.pg-invitacion {
+  width: 100%; display: grid; gap: 8px; text-align: left; padding: 14px; border-radius: 18px;
+  background: repeating-linear-gradient(135deg, rgba(216, 243, 74, 0.16) 0 10px, rgba(216, 243, 74, 0.08) 10px 20px);
+  border: 1.5px dashed rgba(16, 38, 31, 0.25);
+}
+.pg-invitacion__titulo { margin: 0; font-weight: 800; }
+.pg-invitacion__link { font: 600 12px 'Inter', sans-serif; word-break: break-all; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.6); color: var(--rv-tinta-2); }
+.pg-invitacion__acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.pg-invitacion__acciones a { text-decoration: none; color: inherit; }
+.pg-invitacion small { color: var(--rv-tenue); font-size: 12px; }
+
+/* ---------- Resultado: la marca en el polvo ---------- */
+.pg-marca { width: 220px; height: auto; }
+.pg-marca__polvo { fill: var(--rv-ladrillo, #c4572f); }
+.pg-marca__linea { fill: #f6f1e7; }
+.pg-marca__zona { font: 800 11px 'Inter', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; fill: rgba(255, 255, 255, 0.55); }
+.pg-marca__huella { fill: rgba(80, 30, 12, 0.35); }
+.pg-marca__sombra { fill: rgba(0, 0, 0, 0.35); }
+.pg-marca__pelota { fill: var(--rv-optico, #d8f34a); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35)); }
+.pg-marca--afuera .pg-marca__polvo { fill: #9b4628; }
+.pg-resultado__grito {
+  font-family: var(--rv-display); font-weight: 800; font-size: clamp(40px, 11vw, 64px);
+  letter-spacing: -0.04em; line-height: 0.95; margin: 6px 0 0;
+}
+.pg-resultado--adentro .pg-resultado__grito { color: var(--rv-ok); }
+.pg-resultado--afuera .pg-resultado__grito { color: var(--rv-peligro); }
+.pg-resultado--pendiente .pg-resultado__grito { color: var(--rv-tinta-2); }
+
+/* ---------- Checkout de prueba ---------- */
+.pg-prueba { position: relative; overflow: hidden; padding-top: 30px; }
+.pg-prueba__cinta {
+  position: absolute; top: 0; left: -10%; width: 120%; padding: 5px 0; text-align: center;
+  background: var(--rv-optico, #d8f34a); color: #10261f; font: 800 11px 'Inter', sans-serif; letter-spacing: 0.3em;
+  transform: rotate(-1.2deg);
+}
+.rv-hoja .pg-prueba__salir { justify-self: center; color: var(--rv-tenue); text-decoration: underline; font-size: 14px; }
+
+/* ---------- Invitación: entrada con troquel ---------- */
+.pg-entrada {
+  display: grid; grid-template-columns: 1fr 108px; width: 100%; text-align: left;
+  filter: drop-shadow(0 18px 26px rgba(16, 38, 31, 0.35));
+}
+.pg-entrada__cuerpo {
+  padding: 18px 18px 16px; border-radius: 20px 0 0 20px; color: #f2f5ec;
+  background: linear-gradient(140deg, #0f2a22, #1f4d3c);
+  -webkit-mask: radial-gradient(circle 10px at 100% 0, transparent 98%, #000) top right / 100% 51% no-repeat,
+                radial-gradient(circle 10px at 100% 100%, transparent 98%, #000) bottom right / 100% 51% no-repeat;
+}
+.pg-entrada__cuerpo .rv-sobretitulo { color: var(--rv-optico, #d8f34a); }
+.pg-entrada__hora { font-family: var(--rv-display); font-weight: 800; font-size: 52px; line-height: 0.95; letter-spacing: -0.04em; margin: 0; }
+.pg-entrada__dia { margin: 4px 0 0; font-weight: 700; }
+.pg-entrada__lugar { margin: 2px 0 0; opacity: 0.75; font-size: 14px; }
+.pg-entrada__talon {
+  display: grid; place-content: center; justify-items: center; gap: 2px; padding: 12px 8px;
+  border-radius: 0 20px 20px 0; background: var(--rv-ladrillo, #c4572f); color: #fff;
+  border-left: 2px dashed rgba(255, 255, 255, 0.6);
+  -webkit-mask: radial-gradient(circle 10px at 0 0, transparent 98%, #000) top left / 100% 51% no-repeat,
+                radial-gradient(circle 10px at 0 100%, transparent 98%, #000) bottom left / 100% 51% no-repeat;
+}
+.pg-entrada__talon span { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.85; }
+.pg-entrada__talon strong { font-family: var(--rv-display); font-size: 20px; }
+.pg-entrada__talon small { font: 800 13px var(--rv-display); font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, 0.2); padding: 2px 8px; border-radius: 999px; }
+
+@keyframes pg-onda { from { transform: scale(0.85); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes pg-brillo { 50% { filter: drop-shadow(0 0 1.4px rgba(216, 243, 74, 1)); } }
+@keyframes pg-rebote { 50% { transform: translateY(-4px); } }
+
+@media (max-width: 380px) { .pg-eleccion { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .pg-ficha__onda, .pg-cancha__pelota, .pg-carta__arte .is-pelota, .pg-escenario__reloj { animation: none !important; }
+}
