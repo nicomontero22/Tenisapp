@@ -269,7 +269,7 @@ Los costos son estimaciones de una persona trabajando sobre el plan; se ajustan 
 
 ## Afuera de la v1 y riesgos
 
-Quedan para la v1.1: reprogramación por lluvia, rival y cancha en un paso (matchmaking por ELO y horario), chat entre jugadores, torneos, abonos o turnos fijos, y app móvil nativa si la v1 sale web.
+El plan de lo que sigue está en [`docs/plan-v2.md`](plan-v2.md). Quedan para después de la v1: reprogramación por lluvia, rival y cancha en un paso (matchmaking por ELO y horario), chat entre jugadores, torneos, abonos o turnos fijos, y app móvil nativa si la v1 sale web.
 
 | Riesgo | Qué hacer |
 | --- | --- |
