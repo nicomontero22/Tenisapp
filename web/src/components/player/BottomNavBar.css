@@ -89,6 +89,24 @@
     }
 }
 
+/* Con 6 pestañas (se sumó Reservas) en un teléfono de 360-390 px no entran 56 px + 24 px de
+   relleno por botón: cada uno se reparte el ancho y el texto se achica un poco. */
+@media (max-width: 480px) {
+    .bottom-nav-item {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 6px 2px;
+    }
+    .bottom-nav-label {
+        font-size: 9.5px;
+        letter-spacing: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+}
+
 /* Ensure content doesn't hide behind nav */
 .has-bottom-nav {
     padding-bottom: 80px;
