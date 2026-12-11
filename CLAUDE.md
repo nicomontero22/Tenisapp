@@ -6,13 +6,15 @@ El plan completo, por fases y con su lista de seguridad, está en `docs/plan.md`
 ## Estructura
 - `backend/`: API Spring Boot 4 (Java 21), PostgreSQL + Flyway, Redis, Spring Security. Fuente de verdad.
 - `web/`: front React 18 (Create React App + MUI).
-- `functions/`: Cloud Functions de Firebase; se crea en la Fase 5.
+- `functions/`: Cloud Functions de Firebase (Fase 5): solo mandan el push de cada aviso y limpian. `firebase.json` en la raíz.
 - `docker-compose.yml`: entorno local completo.
 
 ## Comandos
 - Todo local: `cp .env.example .env` (completar contraseñas) y `docker compose up --build`.
 - Backend: `cd backend && ./mvnw -B verify` (tests con Testcontainers, necesita Docker).
 - Front: `cd web && npm ci && npm start`; tests `CI=true npm test -- --watchAll=false`.
+- Functions: `cd functions && npm ci && npm test`; con el emulador de Firestore `npm run test:emulador`.
+- Avisos de punta a punta: `cd functions && npm run emuladores` y en otra terminal `cd backend && FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 ./mvnw -B verify -Dtest=AvisosDePuntaAPuntaTest`.
 
 ## Equipo de agentes (`.claude/agents/`)
 - `fullstack`: construye una fase en su rama.

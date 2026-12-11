@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.tenisreserve.avisos.AvisosDeReserva;
 import com.tenisreserve.canchas.Turno;
 import com.tenisreserve.espejo.EspejoEnVivo;
 import com.tenisreserve.pagos.Reintegros;
@@ -43,6 +44,7 @@ public class ReservasService {
     private final PuntajeDeAsistencia puntaje;
     private final EspejoEnVivo espejo;
     private final Reintegros reintegros;
+    private final AvisosDeReserva avisos;
     private final Duration duracionHold;
     private final int maxHolds;
     private final boolean exigirTelefono;
@@ -50,6 +52,7 @@ public class ReservasService {
     public ReservasService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, Apoyo apoyo,
             CandadoDeTurno candados, LimiteDeReservas limite, ConsultaDeReservas consulta,
             ListaDeEsperaService lista, PuntajeDeAsistencia puntaje, EspejoEnVivo espejo, Reintegros reintegros,
+            AvisosDeReserva avisos,
             @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
             @Value("${app.reservas.max-holds-por-usuario:2}") int maxHolds,
             @Value("${app.reservas.exigir-telefono-verificado:false}") boolean exigirTelefono) {
@@ -64,6 +67,7 @@ public class ReservasService {
         this.puntaje = puntaje;
         this.espejo = espejo;
         this.reintegros = reintegros;
+        this.avisos = avisos;
         this.duracionHold = duracionHold;
         this.maxHolds = maxHolds;
         this.exigirTelefono = exigirTelefono;
@@ -175,13 +179,15 @@ public class ReservasService {
         if (tarde && cancelaElDueno) {
             puntaje.registrar(f.userId(), id, Hecho.LATE_CANCELLATION);
         }
+        UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
+                .query(UUID.class).single();
+        // Fase 5: avisa a los demás jugadores (y a todos si canceló el club).
+        avisos.cancelada(id, quien, !cancelaElDueno, ahora);
         // Fase 4: dentro del plazo (o si cancela el club) se devuelve lo pagado; tarde, no. Una seña
         // no se devuelve nunca cuando cancela el jugador (así lo decidió Nico, 11/12).
         boolean esSena = jdbc.sql("SELECT deposit FROM bookings WHERE id = :id").param("id", id)
                 .query(Boolean.class).single();
         if (!cancelaElDueno || (!tarde && !esSena)) {
-            UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
-                    .query(UUID.class).single();
             String motivo = !cancelaElDueno ? Reintegros.CANCELADA_POR_EL_CLUB
                     : "HOLD".equals(estado) ? Reintegros.CANCELACION_DEL_HOLD : Reintegros.CANCELACION_EN_PLAZO;
             reintegros.alLiberarse(id, quien, motivo);

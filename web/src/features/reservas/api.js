@@ -54,7 +54,7 @@ function crearHttp() {
   return {
     get: (url) => http.get(url),
     post: (url, body) => http.post(url, body),
-    del: (url) => http.delete(url),
+    del: (url, body) => http.delete(url, body === undefined ? undefined : { data: body }),
   };
 }
 
@@ -89,4 +89,10 @@ export const api = {
   sumarse: (codigo) => cliente.post(`/split-invites/${encodeURIComponent(codigo)}/join`),
   /** Solo en modo de prueba (sin Mercado Pago real): el checkout simulado "cobra". */
   pagoDePrueba: (intentId, result) => cliente.post(`/test-payments/${intentId}`, { result }),
+
+  // Fase 5: avisos. La bandeja es de solo lectura para el cliente, salvo marcar como leído.
+  bandeja: () => cliente.get('/me/notifications'),
+  marcarLeidos: (ids) => cliente.post('/me/notifications/read', ids && ids.length ? { ids } : {}),
+  registrarDispositivo: (token, platform = 'WEB') => cliente.post('/me/devices', { token, platform }),
+  borrarDispositivo: (token) => cliente.del('/me/devices', { token }),
 };

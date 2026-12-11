@@ -119,12 +119,13 @@ Hecho cuando: en sandbox, un pago aprobado confirma la reserva en vivo, un webho
 
 ### Fase 5. Avisos
 
-- [ ] Guardar el token de push del usuario
-- [ ] Push al confirmar, al cancelar y recordatorio 2 horas antes
-- [ ] Bandeja de notificaciones en la app
+- [x] Guardar el token de push del usuario (`POST /api/me/devices`, reflejado en `users/{uid}/fcmTokens`)
+- [x] Push al confirmar, al cancelar y recordatorio 2 horas antes (también "no llegó la otra mitad" cuando se libera un pago dividido)
+- [x] Bandeja de notificaciones en la app (campana, bandeja y aviso que cae con la app abierta)
 
-- [ ] Push de lista de espera: se liberó tu turno y tenés 5 minutos para tomarlo
-- [ ] Recordatorio al rival que todavía no pagó su mitad
+- [x] Push de lista de espera: se liberó tu turno y tenés 5 minutos para tomarlo (vence junto con la oferta)
+- [x] Recordatorio al rival que todavía no pagó su mitad (10 minutos antes de que venza; si el rival no se sumó, se avisa a quien reservó)
+- [ ] Conectar el SDK de Firebase Messaging en el front (`configurarPush` y el service worker ya están; falta el login de la Fase 1 y la clave VAPID)
 
 Hecho cuando: al pagar llega el push, el aviso queda en la bandeja y el aviso de lista de espera llega antes de que venza su plazo.
 
@@ -209,8 +210,8 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 5. Avisos
 
-- [ ] Reglas de Firestore: cada usuario lee solo sus documentos y ningún cliente escribe
-- [ ] Los push no llevan datos personales, solo un aviso y un link a la app
+- [x] Reglas de Firestore: cada usuario lee solo sus documentos y ningún cliente escribe (probado en el emulador)
+- [x] Los push no llevan datos personales, solo un aviso y un link a la app (texto fijo por tipo en la Function)
 
 ### Fase 6. Panel del club
 
