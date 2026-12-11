@@ -108,6 +108,7 @@ Hecho cuando: dos usuarios que piden el mismo turno al mismo tiempo dan una rese
 - [x] Pago aprobado pasa la reserva a CONFIRMED; rechazado o vencido la libera (un rechazado deja reintentar hasta que vence el HOLD)
 - [x] Pantallas de resultado: aprobado, pendiente, rechazado
 - [x] Reintegro al cancelar dentro del plazo
+- [x] Seña por club: cada club define el porcentaje que se cobra online, el resto se paga en el club y la seña no se reintegra si cancela el jugador (puntaje bajo: paga el turno completo)
 
 - [x] Pagá tu mitad: al reservar se elige pagar todo o dividir con el rival
 - [x] Cada jugador recibe su propio link de Checkout Pro por su parte; para dividir, el HOLD dura 30 minutos en vez de 10

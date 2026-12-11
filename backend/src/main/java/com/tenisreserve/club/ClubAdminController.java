@@ -3,11 +3,21 @@ package com.tenisreserve.club;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 
 /** Endpoints del admin del club. SecurityConfig exige el rol CLUB_ADMIN para /api/club-admin/**. */
 @RestController
@@ -24,7 +34,7 @@ public class ClubAdminController {
     @GetMapping("/clubs")
     public List<ClubResumen> misClubes(Authentication auth) {
         return jdbc.sql("""
-                SELECT c.id, c.name FROM clubs c
+                SELECT c.id, c.name, c.deposit_percent FROM clubs c
                 JOIN club_admins ca ON ca.club_id = c.id
                 JOIN users u ON u.id = ca.user_id
                 WHERE u.firebase_uid = :uid AND u.deleted_at IS NULL
@@ -35,6 +45,29 @@ public class ClubAdminController {
                 .list();
     }
 
-    public record ClubResumen(UUID id, String name) {
+    public record ClubResumen(UUID id, String name, int depositPercent) {
+    }
+
+    /** Porcentaje del turno que se cobra online como seña (100 = el turno completo). */
+    public record PedidoDeSena(@NotNull @Min(1) @Max(100) Integer depositPercent) {
+    }
+
+    /**
+     * Fase 4: el club define su seña. Solo un admin de ese club (otro club da 404). Aplica a los
+     * pagos que se armen desde ahora; lo ya cobrado no cambia.
+     */
+    @PutMapping("/clubs/{id}/deposit")
+    public ClubResumen definirSena(Authentication auth, @PathVariable UUID id, @Valid @RequestBody PedidoDeSena pedido) {
+        int n = jdbc.sql("""
+                UPDATE clubs c SET deposit_percent = :p, updated_at = now()
+                WHERE c.id = :id AND EXISTS (
+                    SELECT 1 FROM club_admins ca JOIN users u ON u.id = ca.user_id
+                    WHERE ca.club_id = c.id AND u.firebase_uid = :uid AND u.deleted_at IS NULL)
+                """).param("p", pedido.depositPercent()).param("id", id).param("uid", auth.getName()).update();
+        if (n == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return jdbc.sql("SELECT id, name, deposit_percent FROM clubs WHERE id = :id").param("id", id)
+                .query(ClubResumen.class).single();
     }
 }

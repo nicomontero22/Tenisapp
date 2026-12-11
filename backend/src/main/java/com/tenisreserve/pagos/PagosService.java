@@ -31,13 +31,16 @@ import com.tenisreserve.pagos.PasarelaDePagos.PagoInformado;
 import com.tenisreserve.pagos.PasarelaDePagos.PedidoDePreferencia;
 import com.tenisreserve.pagos.PasarelaDePagos.Preferencia;
 import com.tenisreserve.reservas.ConsultaDeReservas;
+import com.tenisreserve.reservas.PuntajeDeAsistencia;
+import com.tenisreserve.reservas.PuntajeDeAsistencia.RequisitoDePago;
 import com.tenisreserve.reservas.ConsultaDeReservas.Fila;
 
 /**
  * Fase 4: cobrar una reserva con Checkout Pro, entero o dividido entre dos jugadores ("Pagá tu
  * mitad"), y aplicar lo que informa Mercado Pago.
  *
- * <p>Reglas: el precio y cada parte los calcula el servidor (la suma de las partes es el precio);
+ * <p>Reglas: el precio, la seña y cada parte los calcula el servidor (la suma de las partes es lo
+ * que se cobra online: el precio, o la seña del club; el resto se paga en el club);
  * cada link está atado a una parte, a quien paga y a su monto; un pago se aplica una sola vez
  * (mp_payment_id único); la reserva se confirma solo cuando todas sus partes están pagas.
  */
@@ -55,11 +58,12 @@ public class PagosService {
     private final Reintegros reintegros;
     private final ConsultaDeReservas consulta;
     private final EspejoEnVivo espejo;
+    private final PuntajeDeAsistencia puntaje;
     private final Duration duracionHoldDividido;
     private final String moneda;
 
     public PagosService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, PasarelaDePagos pasarela,
-            Reintegros reintegros, ConsultaDeReservas consulta, EspejoEnVivo espejo,
+            Reintegros reintegros, ConsultaDeReservas consulta, EspejoEnVivo espejo, PuntajeDeAsistencia puntaje,
             @Value("${app.pagos.duracion-hold-dividido:30m}") Duration duracionHoldDividido,
             @Value("${app.pagos.moneda:ARS}") String moneda) {
         this.jdbc = jdbc;
@@ -69,6 +73,7 @@ public class PagosService {
         this.reintegros = reintegros;
         this.consulta = consulta;
         this.espejo = espejo;
+        this.puntaje = puntaje;
         this.duracionHoldDividido = duracionHoldDividido;
         this.moneda = moneda;
     }
@@ -89,7 +94,9 @@ public class PagosService {
     public record EstadoDelPago(UUID bookingId, String bookingStatus, Instant holdExpiresAt, BigDecimal price,
             String currency, boolean split, boolean owner, String clubName, String courtName, String clubTimezone,
             Instant startAt, Instant endAt, List<Parte> shares, String inviteCode, boolean canSplit,
-            boolean canCover, List<ReintegroVisible> refunds, boolean testMode) {
+            boolean canCover, List<ReintegroVisible> refunds, boolean testMode,
+            /** Lo que se cobra online (precio o seña), si es seña, y lo que queda para pagar en el club. */
+            BigDecimal onlineAmount, boolean deposit, BigDecimal balanceAtClub) {
     }
 
     /** Un link de Checkout Pro listo para abrir. */
@@ -110,7 +117,7 @@ public class PagosService {
 
     record ReservaPago(UUID id, UUID courtId, UUID userId, String status, BigDecimal price, boolean split,
             OffsetDateTime holdExpiresAt, OffsetDateTime startAt, OffsetDateTime endAt, OffsetDateTime createdAt,
-            String splitInviteCode) {
+            String splitInviteCode, BigDecimal onlineAmount, boolean deposit) {
 
         boolean holdVivo(Instant ahora) {
             return "HOLD".equals(status) && holdExpiresAt != null && holdExpiresAt.toInstant().isAfter(ahora);
@@ -208,9 +215,11 @@ public class PagosService {
             if (!"PENDING".equals(mia.status())) {
                 throw ErrorDePago.conflicto("YA_PAGADA", "Esta reserva ya está paga.");
             }
-            // La parte de quien reservó se lleva el centavo impar: la suma siempre da el precio.
-            BigDecimal suya = r.price().divide(BigDecimal.TWO, 2, RoundingMode.UP);
-            BigDecimal delRival = r.price().subtract(suya);
+            // Se divide lo que se cobra online (precio o seña). La parte de quien reservó se lleva el
+            // centavo impar: la suma siempre da exacto.
+            BigDecimal total = mia.amount();
+            BigDecimal suya = total.divide(BigDecimal.TWO, 2, RoundingMode.UP);
+            BigDecimal delRival = total.subtract(suya);
             if (delRival.signum() <= 0) {
                 throw ErrorDePago.conflicto("NO_DIVISIBLE", "Este turno no se puede dividir.");
             }
@@ -295,7 +304,9 @@ public class PagosService {
             ReservaPago r = reserva(reservaId, true);
             exigirParticipante(r, yo);
             exigirHoldVivo(r, ahora);
-            ParteFila parte = elegir.elegir(yo, r, asegurarPartes(r));
+            List<ParteFila> todas = asegurarPartes(r);
+            r = reserva(reservaId, false);
+            ParteFila parte = elegir.elegir(yo, r, todas);
             if (!"PENDING".equals(parte.status())) {
                 throw ErrorDePago.conflicto("PARTE_PAGADA", "Esta parte ya está paga.");
             }
@@ -314,7 +325,7 @@ public class PagosService {
                                 pasarela.esDePrueba()));
             }
             Fila f = consulta.porId(r.id()).orElseThrow(ErrorDePago::noEncontrada);
-            String titulo = "Cancha " + f.courtName() + " · " + f.clubName() + " · "
+            String titulo = (r.deposit() ? "Seña · " : "") + "Cancha " + f.courtName() + " · " + f.clubName() + " · "
                     + TITULO.format(f.startAt().atZone(ZoneId.of(f.clubTimezone())));
             return new Preparado(UUID.randomUUID(), r.id(), parte.id(), yo.id(), parte.amount(), titulo, yo.email(),
                     r.holdExpiresAt().toInstant(), null);
@@ -522,6 +533,9 @@ public class PagosService {
         Instant ahora = reloj.instant();
         Fila f = consulta.porId(r.id()).orElseThrow(ErrorDePago::noEncontrada);
         boolean dueno = yo.id().equals(r.userId());
+        // Si todavía no se armó ningún pago, se muestra lo que se cobraría.
+        BigDecimal online = r.onlineAmount() != null ? r.onlineAmount() : montoOnline(r);
+        boolean esSena = online.compareTo(r.price()) < 0;
         record ParteVista(UUID id, int position, UUID holderUserId, String holderName, BigDecimal amount,
                 String status, UUID paidBy, String paidByName) {
         }
@@ -534,7 +548,7 @@ public class PagosService {
                 WHERE s.booking_id = :b ORDER BY s.position
                 """).param("b", r.id()).query(ParteVista.class).list();
         List<Parte> partes = filas.isEmpty()
-                ? List.of(new Parte(null, 1, r.userId(), primerNombre(nombre(r.userId())), r.price(), "PENDING",
+                ? List.of(new Parte(null, 1, r.userId(), primerNombre(nombre(r.userId())), online, "PENDING",
                         dueno, false, null))
                 : filas.stream().map(p -> new Parte(p.id(), p.position(), p.holderUserId(),
                         primerNombre(p.holderName()), p.amount(), p.status(), yo.id().equals(p.holderUserId()),
@@ -556,19 +570,44 @@ public class PagosService {
                 dueno && r.split() && vivo ? r.splitInviteCode() : null,
                 dueno && !r.split() && vivo && nadiePago,
                 dueno && r.split() && vivo && rivalPendiente,
-                reintegrosMios, pasarela.esDePrueba());
+                reintegrosMios, pasarela.esDePrueba(), online, esSena, r.price().subtract(online));
     }
 
-    /** Crea las partes la primera vez que se paga: una sola, del que reservó, por el precio completo. */
+    /**
+     * Crea las partes la primera vez que se paga: una sola, del que reservó, por lo que se cobra
+     * online. Eso es la seña que fija el club (el resto se paga en el club), o el turno completo si
+     * el club no cobra seña o si el jugador tiene puntaje de asistencia bajo.
+     */
     private List<ParteFila> asegurarPartes(ReservaPago r) {
         List<ParteFila> partes = partes(r.id());
         if (!partes.isEmpty()) {
             return partes;
         }
+        BigDecimal online = montoOnline(r);
+        jdbc.sql("UPDATE bookings SET online_amount = :o, deposit = :d, updated_at = now() WHERE id = :id")
+                .param("o", online).param("d", online.compareTo(r.price()) < 0).param("id", r.id()).update();
         jdbc.sql("""
                 INSERT INTO payment_shares (booking_id, position, holder_user_id, amount) VALUES (:b, 1, :u, :m)
-                """).param("b", r.id()).param("u", r.userId()).param("m", r.price()).update();
+                """).param("b", r.id()).param("u", r.userId()).param("m", online).update();
         return partes(r.id());
+    }
+
+    private BigDecimal montoOnline(ReservaPago r) {
+        record Regla(int depositPercent, int attendanceScore) {
+        }
+        Regla regla = jdbc.sql("""
+                SELECT cl.deposit_percent, u.attendance_score FROM bookings b
+                JOIN courts co ON co.id = b.court_id JOIN clubs cl ON cl.id = co.club_id JOIN users u ON u.id = b.user_id
+                WHERE b.id = :id
+                """).param("id", r.id()).query(Regla.class).single();
+        boolean completo = puntaje.requisito(regla.attendanceScore()) == RequisitoDePago.FULL
+                || regla.depositPercent() >= 100;
+        if (completo || r.price().signum() <= 0) {
+            return r.price();
+        }
+        BigDecimal sena = r.price().multiply(BigDecimal.valueOf(regla.depositPercent()))
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        return sena.signum() > 0 ? sena : r.price();
     }
 
     private List<ParteFila> partes(UUID reservaId) {
@@ -591,7 +630,7 @@ public class PagosService {
 
     private static final String COLUMNAS_RESERVA = """
             SELECT id, court_id, user_id, status, price, split, hold_expires_at, start_at, end_at, created_at,
-                   split_invite_code FROM bookings
+                   split_invite_code, online_amount, deposit FROM bookings
             """;
 
     private ReservaPago reserva(UUID id, boolean bloquear) {
