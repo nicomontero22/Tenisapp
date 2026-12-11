@@ -380,6 +380,8 @@ public class PanelService {
         if (hasta.isBefore(desde) || desde.plusDays(93).isBefore(hasta)) {
             throw invalido("PERIODO_INVALIDO", "Elegí un período de hasta 93 días.");
         }
+        OffsetDateTime desdeUtc = utc(desde.atStartOfDay(admin.zona()).toInstant());
+        OffsetDateTime hastaUtc = utc(hasta.plusDays(1).atStartOfDay(admin.zona()).toInstant());
         List<Cobro> items = jdbc.sql("""
                 SELECT p.id, p.received_at, b.id AS booking_id, co.name AS court_name, b.start_at, u.name AS payer,
                        p.amount, p.status, b.deposit
@@ -391,18 +393,21 @@ public class PanelService {
                   AND p.received_at >= :desde AND p.received_at < :hasta
                 ORDER BY p.received_at, p.id
                 LIMIT 5000
-                """).param("club", admin.clubId())
-                .param("desde", utc(desde.atStartOfDay(admin.zona()).toInstant()))
-                .param("hasta", utc(hasta.plusDays(1).atStartOfDay(admin.zona()).toInstant()))
+                """).param("club", admin.clubId()).param("desde", desdeUtc).param("hasta", hastaUtc)
                 .query((rs, n) -> new Cobro(rs.getObject("id", UUID.class), instante(rs, "received_at"),
                         rs.getObject("booking_id", UUID.class), rs.getString("court_name"), instante(rs, "start_at"),
                         rs.getString("payer"), rs.getBigDecimal("amount"), rs.getString("status"),
                         rs.getBoolean("deposit")))
                 .list();
-        BigDecimal cobrado = items.stream().map(Cobro::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal devuelto = items.stream().filter(c -> "REFUNDED".equals(c.status())).map(Cobro::amount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Cobros(desde, hasta, items, cobrado, devuelto, cobrado.subtract(devuelto));
+        // Los totales salen de todo el período, aunque la lista se corte en 5000 filas.
+        BigDecimal[] totales = jdbc.sql("""
+                SELECT COALESCE(sum(p.amount), 0), COALESCE(sum(p.amount) FILTER (WHERE p.status = 'REFUNDED'), 0)
+                FROM payments p JOIN bookings b ON b.id = p.booking_id JOIN courts co ON co.id = b.court_id
+                WHERE co.club_id = :club AND p.status IN ('APPROVED', 'REFUND_PENDING', 'REFUNDED')
+                  AND p.received_at >= :desde AND p.received_at < :hasta
+                """).param("club", admin.clubId()).param("desde", desdeUtc).param("hasta", hastaUtc)
+                .query((rs, n) -> new BigDecimal[] {rs.getBigDecimal(1), rs.getBigDecimal(2)}).single();
+        return new Cobros(desde, hasta, items, totales[0], totales[1], totales[0].subtract(totales[1]));
     }
 
     // ---------- check-in del club ----------

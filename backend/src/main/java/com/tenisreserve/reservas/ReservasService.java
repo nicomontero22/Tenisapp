@@ -102,6 +102,9 @@ public class ReservasService {
                     "Ya tenés " + maxHolds + " turnos esperando pago. Pagá o soltá uno para tomar otro.");
         }
 
+        // Ordena contra un bloqueo o una reserva manual del panel (toman la cancha con FOR UPDATE);
+        // dos jugadores no se frenan entre sí: para eso está la exclusión de la base.
+        jdbc.sql("SELECT id FROM courts WHERE id = :id FOR SHARE").param("id", canchaId).query(UUID.class).optional();
         Turno turno = apoyo.turno(canchaId, inicio, duracionMinutos);
         switch (turno.status()) {
             case FREE -> { }
