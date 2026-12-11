@@ -59,6 +59,14 @@ app:
   asistencia:
     pago-completo-debajo-de: 70
     sena-eximible-desde: 90
+  # Fase 7: ELO (arranque 1200 en la base), plazo para cargar el resultado y tope de partidos
+  # rankeados por semana entre los mismos dos jugadores (para no inflar el ranking).
+  ranking:
+    k: 32
+    plazo-para-cargar: 7d
+    partidos-rankeados-por-semana: 2
+    # Cargas de resultado por usuario y por hora (frena usar el email del rival para buscar cuentas).
+    cargas-por-hora: 20
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   # Se usan desde la Fase 1 (login) y la Fase 4 (pagos). Valores reales solo por entorno.

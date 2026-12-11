@@ -12,9 +12,9 @@ Lo definido hasta ahora es la arquitectura, no el código: Spring Boot es la fue
 Para confirmar antes de arrancar:
 
 - [x] ¿Qué hay hecho en el repo tenisreserve? (backend, front, Firebase, Mercado Pago)
-- [ ] ¿La v1 es para un solo club o para varios clubes desde el día uno?
-- [ ] ¿El front es web (React) o también app móvil?
-- [ ] ¿Dónde se despliega? (propuesta: Cloud Run + Cloud SQL + Redis administrado, todo en Google Cloud junto a Firebase)
+- [x] ¿La v1 es para un solo club o para varios clubes desde el día uno? Decidido: el modelo ya es para varios clubes; la v1 sale con un club y se suman otros sin cambiar nada.
+- [x] ¿El front es web (React) o también app móvil? Decidido: web adaptada al celular e instalable (PWA); la app nativa queda para la v2.
+- [x] ¿Dónde se despliega? Decidido: backend en Cloud Run y PostgreSQL en Cloud SQL (región São Paulo, junto a Firebase), Redis en Upstash para arrancar barato y el front en Vercel (proyecto tenisapp).
 
 ## Arquitectura y modelo de datos
 
@@ -144,9 +144,9 @@ Hecho cuando: el encargado del club maneja un día completo sin tocar la base de
 
 ### Fase 7. Partidos y ranking ELO
 
-- [ ] Cargar el resultado después de una reserva y que el rival lo confirme
-- [ ] Calcular el ELO al confirmar (arranque 1200, K=32) y guardar el historial
-- [ ] Pantalla de ranking del club y perfil con evolución del ELO
+- [x] Cargar el resultado después de una reserva y que el rival lo confirme o lo rechace (API lista: `POST /api/bookings/{id}/result`, `POST /api/matches/{id}/confirm|reject`; falta la pantalla)
+- [x] Calcular el ELO al confirmar (arranque 1200, K=32) y guardar el historial
+- [ ] Pantalla de ranking del club y perfil con evolución del ELO (la API ya está: `GET /api/clubs/{id}/ranking` y `GET /api/me/elo`; falta la pantalla)
 
 Hecho cuando: un resultado confirmado mueve el ELO de los dos jugadores y el ranking lo refleja.
 
@@ -224,8 +224,8 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 7. Ranking
 
-- [ ] El ELO se calcula solo en el servidor y solo con resultados confirmados por el rival
-- [ ] Tope de partidos rankeados entre los mismos dos jugadores por semana, para evitar inflar el ranking
+- [x] El ELO se calcula solo en el servidor y solo con resultados confirmados por el rival
+- [x] Tope de partidos rankeados entre los mismos dos jugadores por semana, para evitar inflar el ranking (2 por semana; los demás se guardan pero no mueven el ELO)
 
 ### Fase 8. Lanzamiento
 
