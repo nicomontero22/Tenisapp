@@ -22,13 +22,18 @@ public class BorradoDeCuenta {
 
     private final JdbcClient jdbc;
     private final Clock reloj;
+    private final CuentasDeFirebase firebase;
 
-    public BorradoDeCuenta(JdbcClient jdbc, Clock reloj) {
+    public BorradoDeCuenta(JdbcClient jdbc, Clock reloj, CuentasDeFirebase firebase) {
         this.jdbc = jdbc;
         this.reloj = reloj;
+        this.firebase = firebase;
     }
 
-    /** Anonimiza la cuenta del uid y devuelve su id interno. */
+    /**
+     * Anonimiza la cuenta del uid y devuelve su id interno. El usuario de Firebase se borra al final, dentro
+     * de la misma transacción: si Firebase falla, la base vuelve atrás y el jugador puede reintentar.
+     */
     @Transactional
     public UUID borrar(String firebaseUid) {
         UUID id = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid AND deleted_at IS NULL FOR UPDATE")
@@ -67,6 +72,7 @@ public class BorradoDeCuenta {
         }
         jdbc.sql("""
                 UPDATE users SET
+                    deleted_uid_hash = encode(sha256(convert_to(firebase_uid, 'UTF8')), 'hex'),
                     firebase_uid = 'borrado:' || id,
                     name = 'Jugador eliminado',
                     email = id || '@borrado.invalid',
@@ -82,6 +88,7 @@ public class BorradoDeCuenta {
                 """)
                 .param("id", id)
                 .update();
+        firebase.borrar(firebaseUid, id);
         return id;
     }
 

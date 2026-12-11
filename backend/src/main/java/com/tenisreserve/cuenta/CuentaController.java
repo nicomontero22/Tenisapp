@@ -3,7 +3,6 @@ package com.tenisreserve.cuenta;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -27,15 +26,13 @@ import jakarta.validation.constraints.Size;
 public class CuentaController {
 
     private final BorradoDeCuenta borrado;
-    private final CuentasDeFirebase firebase;
     private final Terminos terminos;
     private final Clock reloj;
     private final Duration loginReciente;
 
-    public CuentaController(BorradoDeCuenta borrado, CuentasDeFirebase firebase, Terminos terminos, Clock reloj,
+    public CuentaController(BorradoDeCuenta borrado, Terminos terminos, Clock reloj,
             @Value("${app.cuenta.login-reciente:5m}") Duration loginReciente) {
         this.borrado = borrado;
-        this.firebase = firebase;
         this.terminos = terminos;
         this.reloj = reloj;
         this.loginReciente = loginReciente;
@@ -49,8 +46,7 @@ public class CuentaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void borrar(Authentication auth) {
         exigirLoginReciente(auth);
-        UUID id = borrado.borrar(auth.getName());
-        firebase.borrar(auth.getName(), id);
+        borrado.borrar(auth.getName());
     }
 
     @GetMapping("/terms")

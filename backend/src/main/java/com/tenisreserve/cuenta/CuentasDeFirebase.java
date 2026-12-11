@@ -7,8 +7,10 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import com.google.auth.oauth2.GoogleCredentials;
@@ -16,7 +18,8 @@ import com.google.auth.oauth2.GoogleCredentials;
 /**
  * Borra el usuario de Firebase Authentication con la API de Identity Toolkit y la cuenta de servicio del
  * entorno (en Cloud Run, la del servicio). Apagado por defecto: en local y en los tests solo deja una línea
- * en el log. Si falla, los datos ya quedaron borrados en la base; el log lleva el id interno, nunca el email.
+ * en el log. Si falla, tira un error y el borrado en la base vuelve atrás. El log lleva el id interno, nunca
+ * el email ni el uid.
  */
 @Component
 public class CuentasDeFirebase {
@@ -50,8 +53,19 @@ public class CuentasDeFirebase {
                     .body(Map.of("localId", firebaseUid))
                     .retrieve()
                     .toBodilessEntity();
+        } catch (HttpClientErrorException e) {
+            if (e.getStatusCode().value() == 400 && e.getResponseBodyAsString().contains("USER_NOT_FOUND")) {
+                return; // ya no estaba en Firebase: el borrado igual sigue
+            }
+            throw fallo(idInterno, e);
         } catch (Exception e) {
-            log.warn("No se pudo borrar en Firebase la cuenta {}: {}", idInterno, e.getClass().getSimpleName());
+            throw fallo(idInterno, e);
         }
+    }
+
+    private static ErrorDeCuenta fallo(UUID idInterno, Exception e) {
+        log.warn("No se pudo borrar en Firebase la cuenta {}: {}", idInterno, e.getClass().getSimpleName());
+        return new ErrorDeCuenta(HttpStatus.SERVICE_UNAVAILABLE, "BORRADO_NO_TERMINADO",
+                "No pudimos borrar tu cuenta. Probá de nuevo en un rato.");
     }
 }

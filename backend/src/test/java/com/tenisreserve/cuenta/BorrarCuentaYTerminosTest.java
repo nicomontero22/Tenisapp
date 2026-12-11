@@ -1,6 +1,9 @@
 package com.tenisreserve.cuenta;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -17,8 +20,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -30,6 +35,7 @@ class BorrarCuentaYTerminosTest extends PruebaIntegracion {
 
     @Autowired MockMvc mvc;
     @Autowired JdbcClient jdbc;
+    @MockitoBean CuentasDeFirebase firebase;
 
     private static String uid() {
         return "uid-" + UUID.randomUUID();
@@ -96,12 +102,42 @@ class BorrarCuentaYTerminosTest extends PruebaIntegracion {
         UUID id = crearJugador(uid);
         mvc.perform(con(delete("/api/me"), tokenReciente(uid))).andExpect(status().isNoContent());
 
-        mvc.perform(con(get("/api/me"), TokensDePrueba.token(uid)))
+        String loginNuevo = TokensDePrueba.token(uid, c -> c.claim("auth_time", Instant.now().plusSeconds(5).getEpochSecond()));
+        mvc.perform(con(get("/api/me"), loginNuevo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.phone").doesNotExist())
                 .andExpect(jsonPath("$.profileComplete").value(false));
         UUID nuevo = jdbc.sql("SELECT id FROM users WHERE firebase_uid = ?").param(uid).query(UUID.class).single();
         assertThat(nuevo).isNotEqualTo(id);
+    }
+
+    @Test
+    @DisplayName("Un token de antes del borrado no vuelve a crear la cuenta")
+    void tokenViejoNoRecrea() throws Exception {
+        String uid = uid();
+        crearJugador(uid);
+        mvc.perform(con(delete("/api/me"), tokenReciente(uid))).andExpect(status().isNoContent());
+
+        String anterior = TokensDePrueba.token(uid, c -> c.claim("auth_time", Instant.now().minusSeconds(60).getEpochSecond()));
+        mvc.perform(con(get("/api/me"), anterior)).andExpect(status().isUnauthorized());
+        mvc.perform(con(get("/api/me"), TokensDePrueba.token(uid))).andExpect(status().isUnauthorized());
+        assertThat(jdbc.sql("SELECT count(*) FROM users WHERE firebase_uid = ?").param(uid).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    @DisplayName("Si Firebase no borra el login, la base vuelve atrás y se puede reintentar")
+    void falloDeFirebaseVuelveAtras() throws Exception {
+        String uid = uid();
+        UUID id = crearJugador(uid);
+        doThrow(new ErrorDeCuenta(HttpStatus.SERVICE_UNAVAILABLE, "BORRADO_NO_TERMINADO", "No pudimos borrar tu cuenta."))
+                .when(firebase).borrar(eq(uid), any());
+
+        mvc.perform(con(delete("/api/me"), tokenReciente(uid)))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("BORRADO_NO_TERMINADO"));
+        Map<String, Object> fila = jdbc.sql("SELECT firebase_uid, deleted_at FROM users WHERE id = ?").param(id).query().singleRow();
+        assertThat(fila.get("firebase_uid")).isEqualTo(uid);
+        assertThat(fila.get("deleted_at")).isNull();
     }
 
     @Test
