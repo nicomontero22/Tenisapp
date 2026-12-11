@@ -71,10 +71,10 @@ Hecho cuando: el proyecto levanta en local con un solo comando y el CI pasa en v
 ### Fase 1. Login y perfil
 
 - [ ] Login con Google en el front (Firebase Auth)
-- [ ] Spring valida el token de Firebase en cada pedido (resource server con JWT)
-- [ ] Al primer login se crea el usuario en PostgreSQL
-- [ ] Pantalla de perfil: nombre, teléfono, nivel de juego
-- [ ] Roles: jugador y admin del club
+- [x] ~~Spring valida el token de Firebase en cada pedido (resource server con JWT)~~
+- [x] ~~Al primer login se crea el usuario en PostgreSQL~~
+- [ ] Pantalla de perfil: nombre, teléfono, nivel de juego (la API `GET/PUT /api/me` ya está; falta la pantalla)
+- [x] ~~Roles: jugador y admin del club~~
 
 Hecho cuando: un usuario nuevo entra con Google, completa su perfil y un pedido sin token recibe 401.
 
@@ -172,10 +172,10 @@ La seguridad se tacha junto con cada fase: una fase no está hecha si le falta a
 
 ### Fase 1. Login
 
-- [ ] Spring valida firma, emisor, audiencia (el id del proyecto de Firebase) y vencimiento de cada token
-- [ ] Los roles salen de la base, nunca de lo que manda el cliente
+- [x] ~~Spring valida firma, emisor, audiencia (el id del proyecto de Firebase) y vencimiento de cada token~~
+- [x] ~~Los roles salen de la base, nunca de lo que manda el cliente~~
 - [ ] CORS cerrado al dominio propio y App Check activado en el front
-- [ ] Tests: sin token da 401, con rol equivocado da 403
+- [x] ~~Tests: sin token da 401, con rol equivocado da 403~~
 
 ### Fase 2. Canchas
 
