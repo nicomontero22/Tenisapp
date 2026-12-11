@@ -227,11 +227,12 @@ public class ListaDeEsperaService {
         Optional<Siguiente> siguiente = jdbc.sql("""
                 SELECT w.id, w.user_id FROM waitlist_entries w JOIN users u ON u.id = w.user_id
                 WHERE w.court_id = :c AND w.start_at = :inicio AND w.status = 'WAITING' AND u.deleted_at IS NULL
+                  AND (w.end_at IS NULL OR w.end_at = :fin)
                   AND (SELECT count(*) FROM bookings b
                        WHERE b.user_id = w.user_id AND b.status = 'HOLD' AND b.hold_expires_at > :ahora) < :max
                 ORDER BY w.position LIMIT 1 FOR UPDATE OF w
-                """).param("c", canchaId).param("inicio", utc(inicio)).param("ahora", utc(ahora))
-                .param("max", maxHolds).query(Siguiente.class).optional();
+                """).param("c", canchaId).param("inicio", utc(inicio)).param("fin", utc(fin))
+                .param("ahora", utc(ahora)).param("max", maxHolds).query(Siguiente.class).optional();
         if (siguiente.isEmpty()) {
             return;
         }

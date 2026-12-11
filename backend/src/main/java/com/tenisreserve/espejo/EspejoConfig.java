@@ -1,8 +1,6 @@
 package com.tenisreserve.espejo;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -35,8 +33,7 @@ class EspejoConfig {
     @Bean
     @ConditionalOnProperty(name = "app.firebase.espejo.habilitado", havingValue = "true")
     EspejoEnVivo espejoFirestore(Firestore firestore) {
-        ExecutorService hilos = Executors.newVirtualThreadPerTaskExecutor();
-        return new EspejoFirestore(firestore, hilos);
+        return new EspejoFirestore(firestore);
     }
 
     @Bean
