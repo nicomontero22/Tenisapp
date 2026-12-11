@@ -1,0 +1,5 @@
+# Perfil de desarrollo local (docker compose lo activa). Nunca en producción.
+spring:
+  flyway:
+    # Además de las migraciones, carga datos de ejemplo (un club con canchas y precios).
+    locations: classpath:db/migration,classpath:db/seed
