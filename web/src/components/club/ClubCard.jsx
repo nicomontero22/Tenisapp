@@ -5,7 +5,6 @@ const ClubCard = ({ club, onViewDetails }) => {
     const [isFavorite, setIsFavorite] = useState(false);
 
     const {
-        id,
         name,
         image,
         rating,

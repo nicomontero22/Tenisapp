@@ -278,7 +278,8 @@
     gap: var(--spacing-md);
 }
 
-.social-links a {
+.social-links a,
+.social-links span {
     width: 40px;
     height: 40px;
     border-radius: var(--radius-md);
@@ -291,7 +292,8 @@
     transition: all var(--transition-base);
 }
 
-.social-links a:hover {
+.social-links a:hover,
+.social-links span:hover {
     background: var(--primary-color);
     color: var(--text-white);
     transform: translateY(-4px) !important;

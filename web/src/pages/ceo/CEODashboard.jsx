@@ -8,9 +8,7 @@ const CEODashboard = () => {
     const [clubFilter, setClubFilter] = useState('all');
     const [playerFilter, setPlayerFilter] = useState('all');
     const [selectedClub, setSelectedClub] = useState(null);
-    const [selectedPlayer, setSelectedPlayer] = useState(null);
-    const [showCommissionModal, setShowCommissionModal] = useState(null);
-    const [showModAction, setShowModAction] = useState(null);
+    const [, setSelectedPlayer] = useState(null);
     const [reportPeriod, setReportPeriod] = useState('month');
 
     // ============ MOCK DATA ============
