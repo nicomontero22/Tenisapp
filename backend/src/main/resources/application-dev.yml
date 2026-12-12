@@ -3,3 +3,8 @@ spring:
   flyway:
     # Además de las migraciones, carga datos de ejemplo (un club con canchas y precios).
     locations: classpath:db/migration,classpath:db/seed
+
+app:
+  mercadopago:
+    # En desarrollo, sin MP_ACCESS_TOKEN se usa la pasarela de prueba (no se cobra nada).
+    modo-prueba-permitido: ${MP_MODO_PRUEBA_PERMITIDO:true}

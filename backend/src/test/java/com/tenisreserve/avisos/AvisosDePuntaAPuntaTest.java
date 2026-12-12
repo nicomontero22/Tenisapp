@@ -44,7 +44,8 @@ import com.tenisreserve.TokensDePrueba;
 @EnabledIfEnvironmentVariable(named = "FIRESTORE_EMULATOR_HOST", matches = ".+")
 @SpringBootTest(properties = {"app.firebase.project-id=" + TokensDePrueba.PROYECTO,
         "app.firebase.espejo.habilitado=true", "app.firebase.espejo.project-id=demo-tenisreserve",
-        "app.mercadopago.webhook-secret=" + PruebaIntegracion.SECRETO_WEBHOOK})
+        "app.mercadopago.webhook-secret=" + PruebaIntegracion.SECRETO_WEBHOOK,
+        "app.mercadopago.modo-prueba-permitido=true"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, TokensDePrueba.class})
 @DisplayName("Fase 5 - De punta a punta con el emulador: pagar, push y bandeja; lista de espera a tiempo")

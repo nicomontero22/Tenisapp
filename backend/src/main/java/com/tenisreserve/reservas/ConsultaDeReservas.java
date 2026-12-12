@@ -35,11 +35,12 @@ public class ConsultaDeReservas {
             JOIN users u ON u.id = b.user_id
             """.formatted(HORAS_GRATIS_POR_DEFECTO);
 
-    /** Dueño de la reserva o admin del club de la cancha. */
+    /** Dueño de la reserva o admin del club de la cancha (anotado en club_admins y con rol CLUB_ADMIN). */
     private static final String PUEDE_VER = """
             (u.firebase_uid = :uid OR EXISTS (
                 SELECT 1 FROM club_admins ca JOIN users a ON a.id = ca.user_id
-                WHERE ca.club_id = cl.id AND a.firebase_uid = :uid AND a.deleted_at IS NULL))
+                WHERE ca.club_id = cl.id AND a.firebase_uid = :uid AND a.deleted_at IS NULL
+                  AND a.role = 'CLUB_ADMIN'))
             """;
 
     /** Fila completa, con lo que necesitan las reglas además de lo que ve el jugador. */

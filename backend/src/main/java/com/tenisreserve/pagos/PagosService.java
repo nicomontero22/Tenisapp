@@ -33,6 +33,7 @@ import com.tenisreserve.pagos.PasarelaDePagos.PedidoDePreferencia;
 import com.tenisreserve.pagos.PasarelaDePagos.Preferencia;
 import com.tenisreserve.reservas.ConsultaDeReservas;
 import com.tenisreserve.reservas.PuntajeDeAsistencia;
+import com.tenisreserve.reservas.ReservasService;
 import com.tenisreserve.reservas.PuntajeDeAsistencia.RequisitoDePago;
 import com.tenisreserve.reservas.ConsultaDeReservas.Fila;
 
@@ -61,11 +62,13 @@ public class PagosService {
     private final EspejoEnVivo espejo;
     private final AvisosDeReserva avisos;
     private final PuntajeDeAsistencia puntaje;
+    private final ReservasService reservas;
     private final Duration duracionHoldDividido;
     private final String moneda;
 
     public PagosService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, PasarelaDePagos pasarela,
             Reintegros reintegros, ConsultaDeReservas consulta, EspejoEnVivo espejo, PuntajeDeAsistencia puntaje, AvisosDeReserva avisos,
+            ReservasService reservas,
             @Value("${app.pagos.duracion-hold-dividido:30m}") Duration duracionHoldDividido,
             @Value("${app.pagos.moneda:ARS}") String moneda) {
         this.jdbc = jdbc;
@@ -77,6 +80,7 @@ public class PagosService {
         this.espejo = espejo;
         this.avisos = avisos;
         this.puntaje = puntaje;
+        this.reservas = reservas;
         this.duracionHoldDividido = duracionHoldDividido;
         this.moneda = moneda;
     }
@@ -437,9 +441,14 @@ public class PagosService {
             log.warn("Pago {} con una referencia que no es de ningún link nuestro", pago.id());
             return Aplicado.SIN_REFERENCIA;
         }
-        Intento intento = buscado.get();
-        // La fila de la reserva serializa todos los avisos de esa reserva (también los repetidos).
-        ReservaPago r = reserva(intento.bookingId(), true);
+        // La fila de la reserva serializa todos los avisos de esa reserva (también los repetidos) y
+        // los cambios de sus links (dividir, eximir la seña). El intento se vuelve a leer ya con la
+        // reserva bloqueada: el de antes pudo quedar viejo (SUPERSEDED) mientras se esperaba.
+        ReservaPago r = reserva(buscado.get().bookingId(), true);
+        Intento intento = jdbc.sql("""
+                SELECT id, booking_id, share_id, payer_user_id, amount, currency, status, checkout_url, expires_at
+                FROM payment_intents WHERE id = :id FOR UPDATE
+                """).param("id", referencia).query(Intento.class).single();
         String estado = estadoNuestro(pago.estado());
         record Existente(UUID id, String status) {
         }
@@ -465,11 +474,20 @@ public class PagosService {
                 return Aplicado.REPETIDO;
             }
             if ("REFUNDED".equals(estado)) {
-                if ("APPROVED".equals(e.status()) || "REFUND_PENDING".equals(e.status())) {
-                    // Lo reintegraron desde el panel de Mercado Pago: queda registrado.
-                    if ("APPROVED".equals(e.status())) {
-                        reintegros.pedir(pagoId, null, Reintegros.REINTEGRO_EN_MERCADO_PAGO);
+                if ("APPROVED".equals(e.status())) {
+                    // Lo reintegraron desde el panel de Mercado Pago o hubo un contracargo sobre un pago
+                    // que pagaba una parte: la parte deja de estar paga y, si el turno todavía no
+                    // empezó, la reserva se cancela (no se juega gratis) y se libera el turno.
+                    reintegros.revertidoEnMercadoPago(pagoId);
+                    if (reservas.cancelarPorPagoRevertido(r.id())) {
+                        log.info("Pago {} revertido en Mercado Pago: se cancela la reserva {}", pago.id(), r.id());
+                    } else {
+                        log.warn("Pago {} revertido en Mercado Pago sobre la reserva {}, que ya empezó o no está activa",
+                                pago.id(), r.id());
                     }
+                    reflejar(r.id());
+                } else if ("REFUND_PENDING".equals(e.status())) {
+                    // Ya lo estábamos reintegrando: queda hecho.
                     reintegros.marcarReintegrado(pagoId, null);
                 }
                 return Aplicado.NUEVO;
@@ -498,7 +516,9 @@ public class PagosService {
                 || !intento.currency().equals(pago.moneda())) {
             motivo = Reintegros.MONTO_DISTINTO;
             log.warn("Pago {} por un monto o moneda que no es el del link: se reintegra", pago.id());
-        } else if (!"OPEN".equals(intento.status())) {
+        } else if (!"OPEN".equals(intento.status()) || parte.amount().compareTo(intento.amount()) != 0) {
+            // Un link viejo, o uno por un monto que ya no es el de la parte (por ejemplo, por el total
+            // de una reserva que después se dividió): no se aplica, se reintegra.
             motivo = Reintegros.LINK_VIEJO;
         } else if (!"PENDING".equals(parte.status())) {
             motivo = Reintegros.PAGO_DUPLICADO;

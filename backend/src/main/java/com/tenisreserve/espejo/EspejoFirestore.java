@@ -105,10 +105,18 @@ class EspejoFirestore implements EspejoEnVivo {
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
             } catch (Exception ex) {
-                // Solo es un espejo: la app igual consulta la API si el documento no llega.
-                log.warn("No se pudo reflejar {}/{} en Firestore: {}", coleccion, id, ex.getMessage());
+                // Solo es un espejo: la app igual consulta la API si el documento no llega. En el log va
+                // solo la colección base y el tipo de error: ni el uid de Firebase, ni el id, ni el mensaje.
+                log.warn("No se pudo reflejar en Firestore (colección {}): {}", coleccionBase(coleccion),
+                        ex.getClass().getSimpleName());
             }
         });
+    }
+
+    /** "users/{uid}/notifications" queda "users": la ruta completa lleva el uid de Firebase. */
+    static String coleccionBase(String coleccion) {
+        int barra = coleccion.indexOf('/');
+        return barra < 0 ? coleccion : coleccion.substring(0, barra);
     }
 
     private static Timestamp ts(Instant instante) {

@@ -9,7 +9,8 @@ import org.springframework.context.annotation.Import;
  * Todas las clases que la extienden comparten el mismo contexto de Spring (y los mismos contenedores).
  */
 @SpringBootTest(properties = {"app.firebase.project-id=" + TokensDePrueba.PROYECTO,
-        "app.mercadopago.webhook-secret=" + PruebaIntegracion.SECRETO_WEBHOOK})
+        "app.mercadopago.webhook-secret=" + PruebaIntegracion.SECRETO_WEBHOOK,
+        "app.mercadopago.modo-prueba-permitido=true"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfig.class, TokensDePrueba.class})
 public abstract class PruebaIntegracion {

@@ -80,8 +80,9 @@ public class SecurityConfig {
     }
 
     /**
-     * CORS cerrado: solo orígenes exactos con esquema (https://tenisreserve.app). Un comodín o un
-     * valor vacío frena el arranque, para que nadie abra la API a cualquier sitio por error.
+     * CORS cerrado: solo orígenes exactos con esquema (https://tenisreserve.app). Un comodín, un
+     * valor vacío o un origen http:// (salvo localhost o 127.0.0.1, para desarrollo) frena el arranque,
+     * para que nadie abra la API a cualquier sitio, o a uno sin cifrar, por error.
      */
     static List<String> origenesPermitidos(List<String> configurados) {
         List<String> origenes = configurados == null ? List.of()
@@ -92,6 +93,9 @@ public class SecurityConfig {
         for (String origen : origenes) {
             if (origen.contains("*") || !origen.matches("^https?://[^/\\s]+$")) {
                 throw new IllegalStateException("CORS_ALLOWED_ORIGINS solo acepta orígenes exactos (https://dominio), no: " + origen);
+            }
+            if (origen.startsWith("http://") && !origen.matches("^http://(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?$")) {
+                throw new IllegalStateException("CORS_ALLOWED_ORIGINS solo acepta http:// para localhost: usá https://, no: " + origen);
             }
         }
         return origenes;

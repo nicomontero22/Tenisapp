@@ -23,6 +23,9 @@ export function rutaDePago(loc = typeof window !== 'undefined' ? window.location
 
 const EVENTO = 'tenisreserve:ruta';
 
+/** Solo se sale de la app hacia Mercado Pago (o Mercado Libre, que usa para el login). */
+const HOSTS_DE_PAGO = /(^|\.)(mercadopago|mercadolibre)\.com(\.ar)?$/;
+
 /**
  * Ir a un link de pago. Si es de esta misma app (checkout de prueba) se navega sin recargar, así
  * el modo demo no pierde lo que tiene en memoria; si es de Mercado Pago, se va de verdad.
@@ -32,8 +35,10 @@ export function irA(url) {
   if (destino.origin === window.location.origin) {
     window.history.pushState({}, '', destino.pathname + destino.search);
     window.dispatchEvent(new Event(EVENTO));
-  } else {
+  } else if (destino.protocol === 'https:' && HOSTS_DE_PAGO.test(destino.hostname)) {
     window.location.assign(destino.href);
+  } else {
+    throw new Error('Ese link de pago no es de Mercado Pago.');
   }
 }
 

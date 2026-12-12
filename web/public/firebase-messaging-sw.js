@@ -18,8 +18,10 @@ if (config.projectId && config.messagingSenderId && config.appId && config.apiKe
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const datos = event.notification.data?.FCM_MSG?.data || event.notification.data || {};
-  const ruta = typeof datos.link === 'string' && /^\/(?!\/)/.test(datos.link) ? datos.link : '/';
-  const destino = new URL(ruta, self.location.origin).href;
+  // Misma regla que functions/src/push.js: ruta propia, sin barras invertidas ni otro host.
+  const ruta = typeof datos.link === 'string' && /^\/(?!\/)[A-Za-z0-9\-._~/?=&%]{0,199}$/.test(datos.link) ? datos.link : '/';
+  const url = new URL(ruta, self.location.origin);
+  const destino = url.origin === self.location.origin ? url.href : self.location.origin + '/';
   event.waitUntil((async () => {
     const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const propia = ventanas.find((v) => new URL(v.url).origin === self.location.origin);

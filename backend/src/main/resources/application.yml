@@ -89,7 +89,7 @@ app:
     exigir: ${APP_CHECK_EXIGIR:false}
     project-number: ${FIREBASE_PROJECT_NUMBER:}
     # Rutas que no vienen de nuestra web y se validan por su cuenta (firma de Mercado Pago).
-    rutas-libres: /api/webhooks/**
+    rutas-libres: /api/webhooks/mercadopago
   # Se usan desde la Fase 1 (login) y la Fase 4 (pagos). Valores reales solo por entorno.
   firebase:
     project-id: ${FIREBASE_PROJECT_ID:}
@@ -97,14 +97,16 @@ app:
     espejo:
       habilitado: ${FIREBASE_ESPEJO_HABILITADO:false}
   mercadopago:
-    # Sin access token se usa la pasarela de prueba (checkout simulado, no se cobra nada).
+    # Sin access token se usa la pasarela de prueba (checkout simulado, no se cobra nada), solo si
+    # modo-prueba-permitido está en true.
     access-token: ${MP_ACCESS_TOKEN:}
     webhook-secret: ${MP_WEBHOOK_SECRET:}
     # URL pública de POST /api/webhooks/mercadopago (obligatoria con access token).
     notification-url: ${MP_NOTIFICATION_URL:}
     base-url: https://api.mercadopago.com
-    # En producción: false, así el arranque falla si falta el token en vez de quedar en modo de prueba.
-    modo-prueba-permitido: ${MP_MODO_PRUEBA_PERMITIDO:true}
+    # Por defecto false: si falta el token, el arranque falla en vez de quedar en modo de prueba
+    # (que confirma sin cobrar). Solo en desarrollo se prende (perfil dev, docker-compose, tests).
+    modo-prueba-permitido: ${MP_MODO_PRUEBA_PERMITIDO:false}
     # Avisos con la firma más vieja que esto se rechazan.
     antiguedad-maxima-aviso: 10m
   # Fase 4: pagos y "Pagá tu mitad".
