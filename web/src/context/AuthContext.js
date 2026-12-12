@@ -4,7 +4,7 @@
 // navegador y no llama a nadie.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { firebaseConfigurado, iniciarFirebase } from '../sesion/firebase';
-import { configurarSesion, crearPerfilDemo, perfilReal } from '../sesion/apiPerfil';
+import { VERSION_TERMINOS, configurarSesion, crearPerfilDemo, perfilReal } from '../sesion/apiPerfil';
 import { configurarAppCheck, configurarToken } from '../features/reservas/api';
 import { registrarFuenteEnVivo } from '../features/reservas/enVivo';
 
@@ -17,15 +17,17 @@ export const useAuth = () => {
 };
 
 const CLAVE_PRUEBA = 'tenis_sesion_prueba';
+const CLAVE_BORRAR_AL_VOLVER = 'tenis_borrar_al_volver';
 const ROLES = { PLAYER: 'player', CLUB_ADMIN: 'club_admin' };
 
 const extrasDe = (uid) => JSON.parse(localStorage.getItem(`tenis_extras_${uid}`) || '{}');
 const guardarExtras = (uid, extras) => localStorage.setItem(`tenis_extras_${uid}`, JSON.stringify(extras));
 
 /** Une la cuenta de Google con el perfil del backend en la forma que ya usan las pantallas. */
-function armarUsuario(cuenta, perfil) {
+function armarUsuario(cuenta, perfil, terminos) {
   const extras = extrasDe(cuenta.uid);
   return {
+    terminosAceptados: Boolean(terminos?.accepted),
     id: perfil.id,
     uid: cuenta.uid,
     email: perfil.email || cuenta.email,
@@ -61,6 +63,9 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const cuentaRef = useRef(null); // cuenta de Google (o simulada) activa
   const fb = useRef(null);
+  const terminosRef = useRef(null);
+  // Si el navegador bloqueó el popup al borrar la cuenta, se reconfirma por redirección y al volver se termina.
+  const [borradoAlVolver, setBorradoAlVolver] = useState(false);
 
   // De dónde sale el perfil: el backend real, o uno guardado en el navegador.
   const perfiles = useMemo(
@@ -70,8 +75,9 @@ export const AuthProvider = ({ children }) => {
 
   const cargarPerfil = useCallback(async (cuenta) => {
     cuentaRef.current = cuenta;
-    const perfil = await perfiles.obtener();
-    setUser(armarUsuario(cuenta, perfil));
+    const [perfil, terminos] = await Promise.all([perfiles.obtener(), perfiles.terminos()]);
+    terminosRef.current = terminos;
+    setUser(armarUsuario(cuenta, perfil, terminos));
   }, [perfiles]);
 
   // ---------- Modo Firebase ----------
@@ -92,7 +98,14 @@ export const AuthProvider = ({ children }) => {
         configurarSesion({ token, appCheck: f.tokenAppCheck });
         if (f.escucharDoc) registrarFuenteEnVivo(f.escucharDoc);
         // Si el navegador bloqueó la ventana y se entró por redirección, acá vuelve el resultado.
-        f.m.getRedirectResult(f.auth).catch((e) => vivo && setError(mensajeDeError(e)));
+        f.m.getRedirectResult(f.auth)
+          .then((r) => {
+            if (r?.operationType === 'reauthenticate' && sessionStorage.getItem(CLAVE_BORRAR_AL_VOLVER) && vivo) {
+              setBorradoAlVolver(true);
+            }
+          })
+          .catch((e) => vivo && setError(mensajeDeError(e)))
+          .finally(() => sessionStorage.removeItem(CLAVE_BORRAR_AL_VOLVER));
         cortar = f.m.onAuthStateChanged(f.auth, async (cuenta) => {
           try {
             if (cuenta) await cargarPerfil(cuenta);
@@ -156,7 +169,7 @@ export const AuthProvider = ({ children }) => {
   const completeProfile = useCallback(async ({ name, phone, skillLevel }) => {
     try {
       const perfil = await perfiles.guardar({ name, phone, skillLevel });
-      setUser(armarUsuario(cuentaRef.current, perfil));
+      setUser(armarUsuario(cuentaRef.current, perfil, terminosRef.current));
       return { success: true };
     } catch (e) {
       return { success: false, error: e.message || 'No se pudo guardar.' };
@@ -176,7 +189,7 @@ export const AuthProvider = ({ children }) => {
         name: name ?? user.name, phone: phone ?? user.profile.phone, skillLevel: skillLevel ?? user.profile.skillLevel,
       });
     }
-    setUser(armarUsuario(cuenta, user.perfil));
+    setUser(armarUsuario(cuenta, user.perfil, terminosRef.current));
     return { success: true };
   }, [user, completeProfile]);
 
@@ -184,9 +197,65 @@ export const AuthProvider = ({ children }) => {
     const cuenta = cuentaRef.current;
     if (!cuenta || !user) return { success: false };
     guardarExtras(cuenta.uid, { ...extrasDe(cuenta.uid), avatar });
-    setUser(armarUsuario(cuenta, user.perfil));
+    setUser(armarUsuario(cuenta, user.perfil, terminosRef.current));
     return { success: true };
   }, [user]);
+
+  /** Fase 8: acepta la versión vigente de los términos y la política de privacidad (PUT /api/me/terms). */
+  const aceptarTerminos = useCallback(async () => {
+    try {
+      const terminos = await perfiles.aceptarTerminos(VERSION_TERMINOS);
+      terminosRef.current = terminos;
+      setUser((u) => (u ? { ...u, terminosAceptados: Boolean(terminos.accepted) } : u));
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.message || 'No se pudo guardar.' };
+    }
+  }, [perfiles]);
+
+  /**
+   * Fase 8: borrar mi cuenta. El backend pide un login de hace menos de 5 minutos, así que con Firebase
+   * primero se vuelve a confirmar la cuenta de Google y se pide un token nuevo.
+   */
+  const terminarBorrado = useCallback(async () => {
+    await perfiles.borrarCuenta();
+    const uid = cuentaRef.current?.uid;
+    if (uid) localStorage.removeItem(`tenis_extras_${uid}`);
+    terminosRef.current = null;
+    await logout();
+  }, [perfiles, logout]);
+
+  const borrarCuenta = useCallback(async () => {
+    try {
+      if (firebaseConfigurado) {
+        const f = fb.current || (await iniciarFirebase());
+        try {
+          await f.m.reauthenticateWithPopup(f.auth.currentUser, f.proveedor);
+        } catch (e) {
+          if (e?.code !== 'auth/popup-blocked') throw e;
+          // Sin popup: se reconfirma por redirección y el borrado se termina al volver a la app.
+          sessionStorage.setItem(CLAVE_BORRAR_AL_VOLVER, '1');
+          await f.m.reauthenticateWithRedirect(f.auth.currentUser, f.proveedor);
+          return { success: false, error: null };
+        }
+        await f.auth.currentUser.getIdToken(true);
+      }
+      await terminarBorrado();
+      return { success: true };
+    } catch (e) {
+      const msj = e?.code?.startsWith?.('auth/') ? mensajeDeError(e) : e?.message;
+      return { success: false, error: msj === null ? null : msj || 'No pudimos borrar tu cuenta. Probá de nuevo.' };
+    }
+  }, [terminarBorrado]);
+
+  // Vuelta de la redirección: con la sesión ya cargada, token nuevo y se borra.
+  useEffect(() => {
+    if (!borradoAlVolver || !user || !fb.current) return;
+    setBorradoAlVolver(false);
+    fb.current.auth.currentUser.getIdToken(true)
+      .then(terminarBorrado)
+      .catch((e) => setError(e?.message || 'No pudimos borrar tu cuenta. Probá de nuevo.'));
+  }, [borradoAlVolver, user, terminarBorrado]);
 
   const value = {
     user,
@@ -196,6 +265,8 @@ export const AuthProvider = ({ children }) => {
     modoPrueba: !firebaseConfigurado,
     loginWithGoogle,
     logout,
+    aceptarTerminos,
+    borrarCuenta,
     completeProfile,
     completeClubProfile: updateProfile,
     updateProfile,

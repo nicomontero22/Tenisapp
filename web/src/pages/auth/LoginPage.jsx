@@ -152,7 +152,10 @@ const LoginPage = () => {
           </div>
         )}
 
-        <p className="ss-letra-chica">De tu cuenta de Google solo usamos tu nombre, tu email y tu foto.</p>
+        <p className="ss-letra-chica">
+          De tu cuenta de Google solo usamos tu nombre, tu email y tu foto.{' '}
+          <a className="ss-link" href="/terminos">Términos</a> · <a className="ss-link" href="/privacidad">Privacidad</a>
+        </p>
       </motion.section>
 
       <CanchaDeNoche luz={luz} quieto={quieto} />

@@ -6,6 +6,8 @@ import ProfileSetupPage from './pages/auth/ProfileSetupPage';
 import HomePage from './pages/player/HomePage';
 import ClubAdminDashboard from './pages/clubadmin/ClubAdminDashboard';
 import CEODashboard from './pages/ceo/CEODashboard';
+import Consentimiento from './sesion/Consentimiento';
+import { paginaLegal } from './sesion/Legal';
 import './styles/GlobalStyles.css';
 import './sesion/sesion.css';
 
@@ -25,6 +27,9 @@ const AppContent = () => {
 
   // Sin sesión: entrar con Google
   if (!user) return <LoginPage />;
+
+  // Fase 8: sin aceptar la versión vigente de los términos no se entra.
+  if (!user.terminosAceptados) return <Consentimiento />;
 
   // Needs profile setup (solo para jugadores)
   if (needsProfileSetup && user.role === 'player') {
@@ -48,6 +53,9 @@ const AppContent = () => {
 };
 
 function App() {
+  // Términos y privacidad se leen sin entrar (links del login y de los mails).
+  const Legal = paginaLegal();
+  if (Legal) return <Legal />;
   return (
     <AuthProvider>
       <AppContent />

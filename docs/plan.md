@@ -154,7 +154,7 @@ Hecho cuando: un resultado confirmado mueve el ELO de los dos jugadores y el ran
 ### Fase 8. Lanzamiento
 
 - [ ] Revisión de seguridad: permisos por rol, límite de pedidos, reglas de Firestore cerradas
-- [ ] Términos, política de privacidad y pedido de borrado de datos
+- [x] Términos, política de privacidad y pedido de borrado de datos (páginas /terminos y /privacidad, aceptación con versión y fecha antes de entrar, "Borrar mi cuenta" en el perfil; los textos son un borrador que falta revisar)
 - [ ] Logs, alertas y backups de PostgreSQL
 - [ ] Deploy a producción con dominio propio y credenciales reales de Mercado Pago
 - [ ] Prueba de punta a punta del recorrido: login, reservar, pagar, jugar, cargar resultado
