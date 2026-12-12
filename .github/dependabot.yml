@@ -1,0 +1,8 @@
+# Avisa con un PR cuando hay versiones nuevas de las acciones de los workflows (incluidos arreglos de seguridad).
+# Los PR de Dependabot los revisa y mergea Nico, como todos.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

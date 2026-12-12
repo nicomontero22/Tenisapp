@@ -24,6 +24,9 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
+      # Fase 8: Upstash (producción) solo acepta conexiones con TLS.
+      ssl:
+        enabled: ${REDIS_SSL:false}
 
 server:
   port: ${PORT:8080}

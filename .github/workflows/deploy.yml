@@ -1,0 +1,88 @@
+# Fase 8 · Deploy a producción. Solo a mano (Actions → "Deploy a producción" → Run workflow) y desde main.
+# Sin claves en GitHub: entra a Google Cloud con Workload Identity Federation, y los secretos los lee
+# Cloud Run desde Secret Manager. La configuración está en docs/lanzamiento.md.
+name: Deploy a producción
+
+on:
+  workflow_dispatch:
+    inputs:
+      que:
+        description: Qué se despliega
+        type: choice
+        options: [todo, backend, firebase]
+        default: todo
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-produccion
+  cancel-in-progress: false
+
+env:
+  REGION: southamerica-east1
+  SERVICIO: tenisreserve-api
+
+jobs:
+  backend:
+    name: Backend a Cloud Run
+    if: github.ref == 'refs/heads/main' && inputs.que != 'firebase'
+    runs-on: ubuntu-latest
+    # El environment "produccion" puede pedir la aprobación de Nico antes de correr (Settings → Environments).
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Imagen del backend (etiquetada con el commit)
+        id: imagen
+        run: |
+          IMAGEN="${REGION}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/tenisreserve/api:${GITHUB_SHA}"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGEN" backend
+          docker push "$IMAGEN"
+          echo "imagen=$IMAGEN" >> "$GITHUB_OUTPUT"
+      - name: Desplegar en Cloud Run
+        run: |
+          gcloud run deploy "$SERVICIO" \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --region "$REGION" \
+            --image "${{ steps.imagen.outputs.imagen }}" \
+            --service-account "${{ vars.GCP_RUNTIME_SA }}" \
+            --network default --subnet default --vpc-egress private-ranges-only \
+            --allow-unauthenticated \
+            --cpu 1 --memory 1Gi --min-instances 0 --max-instances 4 --concurrency 80 \
+            --set-env-vars "^@^DB_URL=${{ vars.DB_URL }}@DB_USER=tenisreserve@REDIS_HOST=${{ vars.REDIS_HOST }}@REDIS_PORT=${{ vars.REDIS_PORT }}@REDIS_SSL=true@FIREBASE_PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}@FIREBASE_PROJECT_NUMBER=${{ vars.FIREBASE_PROJECT_NUMBER }}@FIREBASE_ESPEJO_HABILITADO=true@FIREBASE_BORRAR_CUENTAS=true@APP_CHECK_EXIGIR=true@ADMIN_EXIGIR_DOBLE_VERIFICACION=true@RESERVAS_EXIGIR_TELEFONO=${{ vars.RESERVAS_EXIGIR_TELEFONO }}@CORS_ALLOWED_ORIGINS=${{ vars.FRONT_URL }}@FRONT_URL=${{ vars.FRONT_URL }}@MP_NOTIFICATION_URL=${{ vars.MP_NOTIFICATION_URL }}@MP_MODO_PRUEBA_PERMITIDO=false" \
+            --set-secrets "DB_PASSWORD=db-password:latest,REDIS_PASSWORD=redis-password:latest,MP_ACCESS_TOKEN=mp-access-token:latest,MP_WEBHOOK_SECRET=mp-webhook-secret:latest"
+      - name: Prueba de humo (health)
+        run: |
+          URL=$(gcloud run services describe "$SERVICIO" --project "${{ vars.GCP_PROJECT_ID }}" --region "$REGION" --format 'value(status.url)')
+          for i in 1 2 3 4 5; do
+            curl -fsS "$URL/actuator/health" | grep -q '"UP"' && exit 0
+            sleep 10
+          done
+          echo "El backend no respondió UP en /actuator/health" && exit 1
+
+  firebase:
+    name: Functions y reglas de Firestore
+    if: github.ref == 'refs/heads/main' && inputs.que != 'backend'
+    runs-on: ubuntu-latest
+    environment: produccion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --no-audit --no-fund --prefix functions
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - name: firebase deploy
+        run: npx --no-install --prefix functions firebase deploy --only functions,firestore --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive --force
