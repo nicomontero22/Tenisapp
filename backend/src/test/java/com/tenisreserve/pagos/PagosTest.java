@@ -85,7 +85,7 @@ class PagosTest extends PruebaIntegracion {
     }
 
     private ResultActions pedir(String uid, MockHttpServletRequestBuilder req) throws Exception {
-        return mvc.perform(req.header("Authorization", "Bearer " + TokensDePrueba.token(uid)));
+        return mvc.perform(req.header("Authorization", "Bearer " + TokensDePrueba.conDobleVerificacion(uid)));
     }
 
     private String reservar(String uid, int hora) throws Exception {

@@ -79,9 +79,9 @@ public class ConsultaDeReservas {
         return jdbc.sql(SELECT + " WHERE b.id = :id").param("id", id).query(ConsultaDeReservas::fila).optional();
     }
 
-    /** Las reservas del usuario (de las más nuevas a las más viejas), hasta 200. */
+    /** Las reservas del usuario (de las más nuevas a las más viejas), hasta 200. Las manuales del club no. */
     List<Fila> delUsuario(String uid) {
-        return jdbc.sql(SELECT + " WHERE u.firebase_uid = :uid ORDER BY b.start_at DESC LIMIT 200")
+        return jdbc.sql(SELECT + " WHERE u.firebase_uid = :uid AND b.source = 'APP' ORDER BY b.start_at DESC LIMIT 200")
                 .param("uid", uid).query(ConsultaDeReservas::fila).list();
     }
 

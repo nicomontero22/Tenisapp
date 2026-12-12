@@ -52,6 +52,12 @@ public class TokensDePrueba {
         return firmar(uid, cambios, CLAVE);
     }
 
+    /** Token de un login hecho con segundo factor (lo que pide el panel del club). */
+    public static String conDobleVerificacion(String uid) {
+        return token(uid, c -> c.claim("firebase", java.util.Map.of("sign_in_provider", "google.com",
+                "sign_in_second_factor", "totp")));
+    }
+
     /** Token con todo bien pero firmado con otra clave. */
     public static String tokenConOtraClave(String uid) {
         return firmar(uid, c -> { }, OTRA_CLAVE);

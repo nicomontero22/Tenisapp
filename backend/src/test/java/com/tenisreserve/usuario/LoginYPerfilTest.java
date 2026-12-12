@@ -170,7 +170,7 @@ class LoginYPerfilTest extends PruebaIntegracion {
         jdbc.sql("INSERT INTO club_admins (club_id, user_id) SELECT ?, id FROM users WHERE firebase_uid = ?")
                 .params(suyo, admin).update();
 
-        mvc.perform(conToken(get("/api/club-admin/clubs"), TokensDePrueba.token(admin)))
+        mvc.perform(conToken(get("/api/club-admin/clubs"), TokensDePrueba.conDobleVerificacion(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Club Suyo"));
