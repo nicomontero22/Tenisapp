@@ -305,3 +305,10 @@
 }
 @keyframes ss-pique { from { transform: translateY(-28px); } to { transform: translateY(10px) scaleY(.88); } }
 @media (prefers-reduced-motion: reduce) { .ss-cargando-pelota { animation: none; } }
+
+/* Verificación en dos pasos */
+.ss-segundo-paso { margin-top: 8px; text-align: left; }
+.ss-noche .ss-segundo-paso .ss-campo span, .ss-noche .ss-segundo-paso small { color: #dfe9e3; }
+.ss-doble { display: grid; gap: 10px; }
+.ss-doble code { font-size: 13px; word-break: break-all; }
+.ss-doble .ss-campo span { color: inherit; }

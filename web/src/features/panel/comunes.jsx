@@ -1,6 +1,8 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { resorte } from '../reservas/HoldSheet';
+import { useAuthOpcional } from '../../context/AuthContext';
+import ActivarDobleVerificacion from '../../sesion/ActivarDobleVerificacion';
 
 /** Hoja que sube desde abajo (en pantallas anchas queda centrada). */
 export function Hoja({ abierta, titulo, onCerrar, children }) {
@@ -30,18 +32,30 @@ export const SalirContext = createContext(null);
 /** El backend pide el segundo factor de Firebase para todo el panel. */
 export function AvisoDobleVerificacion() {
   const salir = useContext(SalirContext);
+  const auth = useAuthOpcional();
+  const [activando, setActivando] = useState(false);
+  const puedeActivar = Boolean(auth && !auth.modoPrueba);
+  if (activando && puedeActivar) {
+    return (
+      <div className="pc-candado" role="region" aria-label="Activar la verificación en dos pasos">
+        <p className="rv-sobretitulo">Verificación en dos pasos</p>
+        <h2>Activala en dos minutos</h2>
+        <ActivarDobleVerificacion auth={auth} onCancelar={() => setActivando(false)} />
+      </div>
+    );
+  }
   return (
     <div className="pc-candado" role="alert">
       <p className="rv-sobretitulo">Verificación en dos pasos</p>
       <h2>Falta tu segundo paso para entrar al panel</h2>
       <p>
-        El panel maneja cobros y reservas del club, así que pide verificación en dos pasos. Cerrá sesión y
-        volvé a entrar con el código de tu app de autenticación.
+        El panel maneja cobros y reservas del club, así que pide verificación en dos pasos. Si ya la tenés, salí
+        y volvé a entrar con el código de tu app de autenticación.
       </p>
-      <p className="pc-candado__nota">
-        Si todavía no la activaste, pedile a quien administra TenisReserve que te la habilite.
-      </p>
-      {salir && <button type="button" className="rv-boton rv-boton--primario pc-candado__salir" onClick={salir}>Salir y volver a entrar</button>}
+      {puedeActivar
+        ? <button type="button" className="rv-boton rv-boton--primario pc-candado__salir" onClick={() => setActivando(true)}>Activarla ahora</button>
+        : <p className="pc-candado__nota">En modo prueba no hay segundo paso: entrá con Firebase configurado para activarlo.</p>}
+      {salir && <button type="button" className="rv-boton pc-candado__salir" onClick={salir}>Salir y volver a entrar</button>}
     </div>
   );
 }
