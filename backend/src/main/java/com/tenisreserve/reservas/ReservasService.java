@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.tenisreserve.avisos.AvisosDeReserva;
 import com.tenisreserve.canchas.Turno;
+import com.tenisreserve.club.Auditoria;
 import com.tenisreserve.espejo.EspejoEnVivo;
 import com.tenisreserve.pagos.Reintegros;
 import com.tenisreserve.reservas.Apoyo.Jugador;
@@ -44,18 +46,23 @@ public class ReservasService {
     private final PuntajeDeAsistencia puntaje;
     private final EspejoEnVivo espejo;
     private final Reintegros reintegros;
+    private final Auditoria auditoria;
     private final AvisosDeReserva avisos;
     private final Duration duracionHold;
     private final int maxHolds;
     private final boolean exigirTelefono;
 
+    private final boolean exigirDobleVerificacion;
+
     public ReservasService(JdbcClient jdbc, Clock reloj, TransactionTemplate tx, Apoyo apoyo,
             CandadoDeTurno candados, LimiteDeReservas limite, ConsultaDeReservas consulta,
             ListaDeEsperaService lista, PuntajeDeAsistencia puntaje, EspejoEnVivo espejo, Reintegros reintegros,
-            AvisosDeReserva avisos,
+            Auditoria auditoria, AvisosDeReserva avisos,
             @Value("${app.reservas.duracion-hold:10m}") Duration duracionHold,
             @Value("${app.reservas.max-holds-por-usuario:2}") int maxHolds,
-            @Value("${app.reservas.exigir-telefono-verificado:false}") boolean exigirTelefono) {
+            @Value("${app.reservas.exigir-telefono-verificado:false}") boolean exigirTelefono,
+            @Value("${app.admin.exigir-doble-verificacion:true}") boolean exigirDobleVerificacion) {
+        this.exigirDobleVerificacion = exigirDobleVerificacion;
         this.jdbc = jdbc;
         this.reloj = reloj;
         this.tx = tx;
@@ -71,6 +78,7 @@ public class ReservasService {
         this.duracionHold = duracionHold;
         this.maxHolds = maxHolds;
         this.exigirTelefono = exigirTelefono;
+        this.auditoria = auditoria;
     }
 
     /** Toma el turno en HOLD. El precio y el horario de fin salen del servidor. */
@@ -102,6 +110,9 @@ public class ReservasService {
                     "Ya tenés " + maxHolds + " turnos esperando pago. Pagá o soltá uno para tomar otro.");
         }
 
+        // Ordena contra un bloqueo o una reserva manual del panel (toman la cancha con FOR UPDATE);
+        // dos jugadores no se frenan entre sí: para eso está la exclusión de la base.
+        jdbc.sql("SELECT id FROM courts WHERE id = :id FOR SHARE").param("id", canchaId).query(UUID.class).optional();
         Turno turno = apoyo.turno(canchaId, inicio, duracionMinutos);
         switch (turno.status()) {
             case FREE -> { }
@@ -158,7 +169,7 @@ public class ReservasService {
      * tiempo o si cancela el club; una seña no se reintegra cuando cancela el jugador. El turno liberado va a la lista de espera.
      */
     @Transactional
-    public Reserva cancelar(String uid, UUID id) {
+    public Reserva cancelar(String uid, UUID id, boolean conSegundoFactor) {
         Instant ahora = reloj.instant();
         Fila f = consulta.visible(id, uid).orElseThrow(ErrorDeReserva::noEncontrada);
         String estado = jdbc.sql("SELECT status FROM bookings WHERE id = :id FOR UPDATE").param("id", id)
@@ -169,18 +180,30 @@ public class ReservasService {
         if (!ahora.isBefore(f.startAt())) {
             throw new ErrorDeReserva(HttpStatus.CONFLICT, "YA_EMPEZO", "El turno ya empezó: no se puede cancelar.");
         }
+        // Una reserva manual la cargó el club para alguien que llamó: cancelarla es cosa del club.
+        boolean manual = "MANUAL".equals(jdbc.sql("SELECT source FROM bookings WHERE id = :id").param("id", id)
+                .query(String.class).single());
+        boolean cancelaElDueno = f.ownerUid().equals(uid) && !manual;
+        // Fase 6: cancelar como club mueve plata (reintegros), así que pide el mismo segundo factor que el panel.
+        if (!cancelaElDueno && exigirDobleVerificacion && !conSegundoFactor) {
+            throw new ErrorDeReserva(HttpStatus.FORBIDDEN, "DOBLE_VERIFICACION_REQUERIDA",
+                    "Para cancelar como club activá la verificación en dos pasos en tu cuenta.");
+        }
         boolean tarde = "CONFIRMED".equals(estado) && !ahora.isBefore(f.cancelacionGratisHasta());
         jdbc.sql("""
                 UPDATE bookings SET status = 'CANCELLED', cancelled_at = :ahora, late_cancellation = :tarde,
                        updated_at = now()
                 WHERE id = :id
                 """).param("ahora", utc(ahora)).param("tarde", tarde).param("id", id).update();
-        boolean cancelaElDueno = f.ownerUid().equals(uid);
+        UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
+                .query(UUID.class).single();
+        if (!cancelaElDueno) {
+            auditoria.registrar(f.clubId(), quien, Auditoria.RESERVA_CANCELADA, id,
+                    Map.of("courtId", f.courtId(), "startAt", f.startAt().toString(), "manual", manual));
+        }
         if (tarde && cancelaElDueno) {
             puntaje.registrar(f.userId(), id, Hecho.LATE_CANCELLATION);
         }
-        UUID quien = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid").param("uid", uid)
-                .query(UUID.class).single();
         // Fase 5: avisa a los demás jugadores (y a todos si canceló el club).
         avisos.cancelada(id, quien, !cancelaElDueno, ahora);
         // Fase 4: dentro del plazo (o si cancela el club) se devuelve lo pagado; tarde, no. Una seña

@@ -63,6 +63,14 @@ app:
   asistencia:
     pago-completo-debajo-de: 70
     sena-eximible-desde: 90
+  # Fase 6: el panel del club pide verificación en dos pasos (segundo factor de Firebase).
+  admin:
+    exigir-doble-verificacion: ${ADMIN_EXIGIR_DOBLE_VERIFICACION:true}
+  # Fase 6: el pase de ingreso vale desde 30 min antes hasta 15 después del inicio.
+  checkin:
+    desde-antes: 30m
+    hasta-despues: 15m
+    cerrar-turnos-cada: 60s
   # Fase 5: avisos. Spring decide y guarda la bandeja; la Cloud Function solo manda el push.
   avisos:
     recordar-antes-de-jugar: 2h
