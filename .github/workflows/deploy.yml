@@ -85,4 +85,4 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
       - name: firebase deploy
-        run: npx --yes firebase-tools@14 deploy --only functions,firestore --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive --force
+        run: npx --no-install --prefix functions firebase deploy --only functions,firestore --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive --force

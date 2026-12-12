@@ -94,8 +94,8 @@ gcloud iam service-accounts add-iam-policy-binding "$NUMERO-compute@developer.gs
 gcloud iam workload-identity-pools create github --location=global
 gcloud iam workload-identity-pools providers create-oidc repo --location=global --workload-identity-pool=github \
   --issuer-uri=https://token.actions.githubusercontent.com \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-  --attribute-condition="assertion.repository=='nicomontero22/Tenisapp' && assertion.ref=='refs/heads/main'"
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref,attribute.environment=assertion.environment" \
+  --attribute-condition="assertion.repository=='nicomontero22/Tenisapp' && assertion.ref=='refs/heads/main' && assertion.environment=='produccion'"
 gcloud iam service-accounts add-iam-policy-binding "$DEPLOY" --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/$NUMERO/locations/global/workloadIdentityPools/github/attribute.repository/nicomontero22/Tenisapp"
 echo "projects/$NUMERO/locations/global/workloadIdentityPools/github/providers/repo"   # GCP_WIF_PROVIDER
@@ -103,7 +103,7 @@ echo "projects/$NUMERO/locations/global/workloadIdentityPools/github/providers/r
 
 ## 6. Variables del repo 👤
 
-En GitHub → Settings → Environments, crear `produccion` (con Nico como revisor obligatorio) y cargar
+En GitHub → Settings → Environments, crear `produccion` (con Nico como revisor obligatorio y "Deployment branches" limitado a `main`) y cargar
 estas **variables** (no son secretos):
 
 | Variable | Valor |
