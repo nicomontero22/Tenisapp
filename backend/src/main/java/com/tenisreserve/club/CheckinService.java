@@ -3,11 +3,15 @@ package com.tenisreserve.club;
 import static com.tenisreserve.club.PanelService.instante;
 import static com.tenisreserve.club.PanelService.utc;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -24,7 +28,9 @@ import com.tenisreserve.reservas.PuntajeDeAsistencia.Hecho;
 /**
  * Ingreso al club con QR (Fase 6). El pase de cada jugador lleva solo un token al azar que genera
  * el servidor (no se puede adivinar ni armar) y un código corto para cargar a mano sin conexión;
- * ninguno tiene datos personales. Vale desde 30 minutos antes hasta 15 después del inicio y sirve
+ * ninguno tiene datos personales. Del token se guarda solo su SHA-256: como no se puede volver a
+ * mostrar, cada vez que el jugador pide el pase se le da un token nuevo y el anterior deja de
+ * servir. El código corto se busca solo dentro del club del admin que registra el ingreso. Vale desde 30 minutos antes hasta 15 después del inicio y sirve
  * una sola vez. Solo un admin del club de la cancha puede registrar el ingreso.
  */
 @Service
@@ -67,7 +73,10 @@ public class CheckinService {
         this.despues = despues;
     }
 
-    /** El pase del jugador para una reserva confirmada en la que juega. Si ya lo tenía, el mismo. */
+    /**
+     * El pase del jugador para una reserva confirmada en la que juega. Si ya lo tenía, conserva el
+     * código corto y recibe un QR nuevo (el anterior deja de servir).
+     */
     @Transactional
     public Pase pase(String uid, UUID reservaId) {
         UUID usuario = jdbc.sql("SELECT id FROM users WHERE firebase_uid = :uid AND deleted_at IS NULL")
@@ -85,21 +94,30 @@ public class CheckinService {
                     "El pase de ingreso aparece cuando la reserva está confirmada.");
         }
         for (int intento = 0; intento < 5; intento++) {
-            jdbc.sql("""
-                    INSERT INTO checkin_passes (booking_id, user_id, token, short_code) VALUES (:b, :u, :t, :c)
-                    ON CONFLICT DO NOTHING
-                    """).param("b", reservaId).param("u", usuario).param("t", nuevoToken()).param("c", nuevoCodigo())
-                    .update();
+            String token = nuevoToken();
+            String hash = hash(token);
+            int rotados = jdbc.sql("""
+                    UPDATE checkin_passes SET token_hash = :h WHERE booking_id = :b AND user_id = :u
+                    """).param("h", hash).param("b", reservaId).param("u", usuario).update();
+            if (rotados == 0) {
+                jdbc.sql("""
+                        INSERT INTO checkin_passes (booking_id, user_id, token_hash, short_code) VALUES (:b, :u, :h, :c)
+                        ON CONFLICT DO NOTHING
+                        """).param("b", reservaId).param("u", usuario).param("h", hash).param("c", nuevoCodigo())
+                        .update();
+            }
             var pase = jdbc.sql("""
-                    SELECT token, short_code, used_at FROM checkin_passes WHERE booking_id = :b AND user_id = :u
-                    """).param("b", reservaId).param("u", usuario)
-                    .query((rs, n) -> new Pase(reservaId, rs.getString(1), rs.getString(2), r.startAt().minus(antes),
+                    SELECT short_code, used_at FROM checkin_passes
+                    WHERE booking_id = :b AND user_id = :u AND token_hash = :h
+                    """).param("b", reservaId).param("u", usuario).param("h", hash)
+                    .query((rs, n) -> new Pase(reservaId, token, rs.getString(1), r.startAt().minus(antes),
                             r.startAt().plus(despues), instante(rs, "used_at")))
                     .optional();
             if (pase.isPresent()) {
                 return pase.get();
             }
-            // El código corto chocó con otro pase (muy raro): se prueba con otro.
+            // El código corto chocó con otro pase, u otro pedido creó el pase a la vez (muy raro):
+            // se prueba de nuevo.
         }
         throw new IllegalStateException("No se pudo generar un código de ingreso");
     }
@@ -126,7 +144,8 @@ public class CheckinService {
                 JOIN users u ON u.id = p.user_id
                 WHERE co.club_id = :club AND %s = :codigo
                 FOR UPDATE OF p
-                """.formatted(esQr ? "p.token" : "p.short_code")).param("club", admin.clubId()).param("codigo", esQr ? limpio : corto)
+                """.formatted(esQr ? "p.token_hash" : "p.short_code")).param("club", admin.clubId())
+                .param("codigo", esQr ? hash(limpio) : corto)
                 .query((rs, n) -> new PaseGuardado(rs.getObject("booking_id", UUID.class),
                         rs.getObject("user_id", UUID.class), rs.getString("status"), instante(rs, "start_at"),
                         rs.getString("court_name"), rs.getString("player_name"), instante(rs, "used_at")))
@@ -161,6 +180,16 @@ public class CheckinService {
 
     private static ErrorDeClub invalido() {
         return new ErrorDeClub(HttpStatus.NOT_FOUND, "CODIGO_INVALIDO", "Ese código no corresponde a ninguna reserva del club.");
+    }
+
+    /** SHA-256 del token en hex: es lo único que se guarda. */
+    static String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private String nuevoToken() {

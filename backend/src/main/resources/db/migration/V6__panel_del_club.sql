@@ -29,10 +29,11 @@ CREATE INDEX admin_audit_log_club_idx ON admin_audit_log (club_id, created_at DE
 
 -- Pase de ingreso de un jugador a una reserva: el QR lleva solo el token (al azar, sin datos
 -- personales) y el código corto sirve para cargarlo a mano. Sirve una sola vez (used_at).
+-- Del token se guarda solo su SHA-256 en hex: quien lea la base no puede armar un QR válido.
 CREATE TABLE checkin_passes (
     booking_id  uuid        NOT NULL REFERENCES bookings (id) ON DELETE CASCADE,
     user_id     uuid        NOT NULL REFERENCES users (id),
-    token       varchar(64) NOT NULL UNIQUE,
+    token_hash  char(64)    NOT NULL UNIQUE,
     short_code  varchar(8)  NOT NULL UNIQUE,
     created_at  timestamptz NOT NULL DEFAULT now(),
     used_at     timestamptz,

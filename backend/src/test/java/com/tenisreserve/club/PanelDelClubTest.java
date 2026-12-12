@@ -330,9 +330,19 @@ class PanelDelClubTest extends PruebaIntegracion {
                 .andExpect(jsonPath("$.shortCode").value(org.hamcrest.Matchers.matchesPattern("[A-Z2-9]{6}")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).doesNotContain(jugador).doesNotContain("@");
-        String qr = JsonPath.read(body, "$.qr");
-        // Pedirlo de nuevo devuelve el mismo pase.
-        assertThat(pase(jugador, reserva, "qr")).isEqualTo(qr);
+        String viejo = JsonPath.read(body, "$.qr");
+        String cortoDelJugador = JsonPath.read(body, "$.shortCode");
+        // En la base queda solo el SHA-256 del token, nunca el token.
+        assertThat(jdbc.sql("SELECT token_hash FROM checkin_passes WHERE booking_id = :b AND short_code = :c")
+                .param("b", reserva).param("c", cortoDelJugador).query(String.class).single())
+                .isEqualTo(CheckinService.hash(viejo)).isNotEqualTo(viejo).matches("[0-9a-f]{64}");
+        // Pedirlo de nuevo da el mismo código corto y un QR nuevo: el anterior ya no sirve.
+        String qr = pase(jugador, reserva, "qr");
+        assertThat(qr).isNotEqualTo(viejo).startsWith("TR1.");
+        assertThat(pase(jugador, reserva, "shortCode")).isEqualTo(cortoDelJugador);
+        qr = pase(jugador, reserva, "qr");
+        pedir(admin, post(panel(club) + "/checkins"), "{\"code\": \"%s\"}".formatted(viejo))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CODIGO_INVALIDO"));
         // Alguien que no juega esa reserva no tiene pase.
         pedir(nuevoUsuario("PLAYER"), get("/api/bookings/" + reserva + "/pass")).andExpect(status().isNotFound());
 
