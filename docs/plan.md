@@ -145,9 +145,9 @@ Hecho cuando: el encargado del club maneja un día completo sin tocar la base de
 
 ### Fase 7. Partidos y ranking ELO
 
-- [x] Cargar el resultado después de una reserva y que el rival lo confirme o lo rechace (API lista: `POST /api/bookings/{id}/result`, `POST /api/matches/{id}/confirm|reject`; falta la pantalla)
+- [x] Cargar el resultado después de una reserva y que el rival lo confirme o lo rechace (API: `POST /api/bookings/{id}/result`, `POST /api/matches/{id}/confirm|reject`; pantalla en la pestaña Ranking > Partidos)
 - [x] Calcular el ELO al confirmar (arranque 1200, K=32) y guardar el historial
-- [ ] Pantalla de ranking del club y perfil con evolución del ELO (la API ya está: `GET /api/clubs/{id}/ranking` y `GET /api/me/elo`; falta la pantalla)
+- [x] Pantalla de ranking del club y perfil con evolución del ELO (`GET /api/clubs/{id}/ranking` y `GET /api/me/elo`; pestaña Ranking > Mi ELO y Ranking)
 
 Hecho cuando: un resultado confirmado mueve el ELO de los dos jugadores y el ranking lo refleja.
 
