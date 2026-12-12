@@ -35,6 +35,8 @@ public class Reintegros {
     public static final String CANCELACION_DEL_HOLD = "CANCELACION_DEL_HOLD";
     public static final String CANCELADA_POR_EL_CLUB = "CANCELADA_POR_EL_CLUB";
     public static final String FALTO_EL_OTRO_PAGO = "FALTO_EL_OTRO_PAGO";
+    /** Quien reservó canceló (tarde o con seña): a los demás jugadores se les devuelve lo suyo. */
+    public static final String CANCELO_QUIEN_RESERVO = "CANCELO_QUIEN_RESERVO";
     static final String TURNO_YA_TOMADO = "TURNO_YA_TOMADO";
     static final String MONTO_DISTINTO = "MONTO_DISTINTO";
     static final String LINK_VIEJO = "LINK_VIEJO";
@@ -69,19 +71,53 @@ public class Reintegros {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int alLiberarse(UUID reservaId, UUID pedidoPor, String motivo) {
-        List<UUID> pagos = jdbc.sql("""
-                SELECT p.id FROM payments p JOIN payment_shares s ON s.id = p.share_id
+        return alLiberarse(reservaId, pedidoPor, motivo, null);
+    }
+
+    /**
+     * Igual que {@link #alLiberarse(UUID, UUID, String)}, pero sin tocar lo que pagó
+     * {@code salvoLoPagadoPor} (por ejemplo, la seña de quien cancela): lo de los demás jugadores
+     * se reintegra igual. Con {@code null} se reintegra todo.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int alLiberarse(UUID reservaId, UUID pedidoPor, String motivo, UUID salvoLoPagadoPor) {
+        record Cobrado(UUID id, UUID shareId) {
+        }
+        JdbcClient.StatementSpec consulta = jdbc.sql("""
+                SELECT p.id, p.share_id FROM payments p JOIN payment_shares s ON s.id = p.share_id
                 WHERE p.booking_id = :b AND p.status = 'APPROVED' AND s.status = 'PAID'
+                """ + (salvoLoPagadoPor == null ? "" : "  AND p.user_id <> :salvo\n") + """
                 FOR UPDATE OF p, s
-                """).param("b", reservaId).query(UUID.class).list();
-        for (UUID pago : pagos) {
-            pedir(pago, pedidoPor, motivo);
+                """).param("b", reservaId);
+        if (salvoLoPagadoPor != null) {
+            consulta = consulta.param("salvo", salvoLoPagadoPor);
+        }
+        List<Cobrado> pagos = consulta.query(Cobrado.class).list();
+        if (pagos.isEmpty()) {
+            return 0;
+        }
+        for (Cobrado pago : pagos) {
+            pedir(pago.id(), pedidoPor, motivo);
         }
         jdbc.sql("""
                 UPDATE payment_shares SET status = 'REFUND_PENDING', updated_at = now()
-                WHERE booking_id = :b AND status = 'PAID'
-                """).param("b", reservaId).update();
+                WHERE id IN (:partes) AND status = 'PAID'
+                """).param("partes", pagos.stream().map(Cobrado::shareId).distinct().toList()).update();
         return pagos.size();
+    }
+
+    /**
+     * Mercado Pago informa como reintegrado (desde su panel) o contracargado un pago que teníamos
+     * aprobado: queda registrado y la parte que pagaba deja de estar paga.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void revertidoEnMercadoPago(UUID pagoId) {
+        pedir(pagoId, null, REINTEGRO_EN_MERCADO_PAGO);
+        jdbc.sql("""
+                UPDATE payment_shares SET status = 'REFUND_PENDING', updated_at = now()
+                WHERE id = (SELECT share_id FROM payments WHERE id = :p) AND status = 'PAID'
+                """).param("p", pagoId).update();
+        marcarReintegrado(pagoId, null);
     }
 
     /** Pone un pago aprobado en la cola de reintegros. No hace nada si ya estaba. */

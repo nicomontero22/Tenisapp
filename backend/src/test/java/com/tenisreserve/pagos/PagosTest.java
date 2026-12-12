@@ -545,6 +545,162 @@ class PagosTest extends PruebaIntegracion {
         assertThat(estadoReserva(tercera)).isEqualTo("HOLD");
     }
 
+    // ---------- revisión de seguridad ----------
+
+    private String parte(String reservaId, int posicion) {
+        return jdbc.sql("SELECT status FROM payment_shares WHERE booking_id = :b AND position = :p")
+                .param("b", UUID.fromString(reservaId)).param("p", posicion).query(String.class).single();
+    }
+
+    private String estadoPago(String mpId) {
+        return jdbc.sql("SELECT status FROM payments WHERE mp_payment_id = :m").param("m", mpId)
+                .query(String.class).single();
+    }
+
+    private String motivo(String mpId) {
+        return jdbc.sql("SELECT refund_reason FROM payments WHERE mp_payment_id = :m").param("m", mpId)
+                .query(String.class).single();
+    }
+
+    @Test
+    @DisplayName("Reintegro desde el panel de Mercado Pago: la parte deja de estar paga y la reserva se cancela")
+    void reintegroDesdeElPanelCancela() throws Exception {
+        String uid = nuevoUid();
+        String reserva = reservar(uid, 8);
+        String mpId = leer(pagarEnCheckout(uid, link(uid, "/api/bookings/" + reserva + "/checkout"), "approved")
+                .andExpect(status().isOk()), "$.paymentId");
+        assertThat(estadoReserva(reserva)).isEqualTo("CONFIRMED");
+
+        prueba().cambiarEstado(mpId, "refunded");
+        avisoFirmado(mpId).andExpect(status().isOk());
+        assertThat(estadoPago(mpId)).isEqualTo("REFUNDED");
+        assertThat(motivo(mpId)).isEqualTo("REINTEGRO_EN_MERCADO_PAGO");
+        assertThat(parte(reserva, 1)).isEqualTo("REFUNDED");
+        assertThat(estadoReserva(reserva)).isEqualTo("CANCELLED");
+        // Repetido no cambia nada, y el turno quedó libre para otro.
+        avisoFirmado(mpId).andExpect(status().isOk());
+        reservar(nuevoUid(), 8);
+    }
+
+    @Test
+    @DisplayName("Contracargo de una mitad: se cancela la reserva y al otro jugador se le devuelve lo suyo")
+    void contracargoDeUnaMitad() throws Exception {
+        String dueno = nuevoUid();
+        String rival = nuevoUid();
+        String reserva = reservar(dueno, 9);
+        String codigo = leer(pedir(dueno, post("/api/bookings/" + reserva + "/split")).andExpect(status().isOk()),
+                "$.inviteCode");
+        pedir(rival, post("/api/split-invites/" + codigo + "/join")).andExpect(status().isOk());
+        String mpDueno = leer(pagarEnCheckout(dueno,
+                link(dueno, "/api/bookings/" + reserva + "/players/" + usuario(dueno) + "/checkout"), "approved"),
+                "$.paymentId");
+        String mpRival = leer(pagarEnCheckout(rival,
+                link(rival, "/api/bookings/" + reserva + "/players/" + usuario(rival) + "/checkout"), "approved"),
+                "$.paymentId");
+        assertThat(estadoReserva(reserva)).isEqualTo("CONFIRMED");
+
+        prueba().cambiarEstado(mpRival, "charged_back");
+        avisoFirmado(mpRival).andExpect(status().isOk());
+        assertThat(estadoReserva(reserva)).isEqualTo("CANCELLED");
+        assertThat(parte(reserva, 2)).isEqualTo("REFUNDED");
+        assertThat(estadoPago(mpRival)).isEqualTo("REFUNDED");
+        assertThat(estadoPago(mpDueno)).isEqualTo("REFUND_PENDING");
+        assertThat(motivo(mpDueno)).isEqualTo("FALTO_EL_OTRO_PAGO");
+        reintegros.enviarPendientes();
+        assertThat(estadoPago(mpDueno)).isEqualTo("REFUNDED");
+        assertThat(parte(reserva, 1)).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    @DisplayName("Reintegro desde el panel de un turno que ya empezó: la parte queda reintegrada y la reserva no se toca")
+    void reintegroDesdeElPanelDeUnTurnoEmpezado() throws Exception {
+        String uid = nuevoUid();
+        String reserva = reservar(uid, 10);
+        String mpId = leer(pagarEnCheckout(uid, link(uid, "/api/bookings/" + reserva + "/checkout"), "approved"),
+                "$.paymentId");
+        jdbc.sql("""
+                UPDATE bookings SET start_at = now() - interval '30 minutes', end_at = now() + interval '30 minutes'
+                WHERE id = :id
+                """).param("id", UUID.fromString(reserva)).update();
+        prueba().cambiarEstado(mpId, "refunded");
+        avisoFirmado(mpId).andExpect(status().isOk());
+        assertThat(parte(reserva, 1)).isEqualTo("REFUNDED");
+        assertThat(estadoReserva(reserva)).isEqualTo("CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("Cancelar con seña: un HOLD reintegra todo; una confirmada le devuelve al rival lo suyo, a quien cancela no")
+    void cancelarConSenaReintegraAlRival() throws Exception {
+        jdbc.sql("UPDATE clubs SET deposit_percent = 30 WHERE id = :c").param("c", club).update();
+
+        // HOLD dividido: pagó solo el rival y quien reservó lo suelta.
+        String dueno = nuevoUid();
+        String rival = nuevoUid();
+        String hold = reservar(dueno, 8);
+        String codigo = leer(pedir(dueno, post("/api/bookings/" + hold + "/split")).andExpect(status().isOk()),
+                "$.inviteCode");
+        pedir(rival, post("/api/split-invites/" + codigo + "/join")).andExpect(status().isOk());
+        String mpRival = leer(pagarEnCheckout(rival,
+                link(rival, "/api/bookings/" + hold + "/players/" + usuario(rival) + "/checkout"), "approved"),
+                "$.paymentId");
+        assertThat(estadoReserva(hold)).isEqualTo("HOLD");
+        pedir(dueno, post("/api/bookings/" + hold + "/cancel")).andExpect(status().isOk());
+        assertThat(estadoPago(mpRival)).isEqualTo("REFUND_PENDING");
+        assertThat(motivo(mpRival)).isEqualTo("CANCELACION_DEL_HOLD");
+
+        // HOLD dividido en el que pagó solo quien reservó: al soltarlo, su seña también se devuelve.
+        String dueno3 = nuevoUid();
+        String hold2 = reservar(dueno3, 11);
+        pedir(dueno3, post("/api/bookings/" + hold2 + "/split")).andExpect(status().isOk());
+        String mpDueno3 = leer(pagarEnCheckout(dueno3,
+                link(dueno3, "/api/bookings/" + hold2 + "/players/" + usuario(dueno3) + "/checkout"), "approved"),
+                "$.paymentId");
+        assertThat(estadoReserva(hold2)).isEqualTo("HOLD");
+        pedir(dueno3, post("/api/bookings/" + hold2 + "/cancel")).andExpect(status().isOk());
+        assertThat(estadoPago(mpDueno3)).isEqualTo("REFUND_PENDING");
+
+        // Confirmada dividida: pagaron los dos y quien reservó cancela a tiempo.
+        String dueno2 = nuevoUid();
+        String rival2 = nuevoUid();
+        String confirmada = reservar(dueno2, 9);
+        String codigo2 = leer(pedir(dueno2, post("/api/bookings/" + confirmada + "/split")).andExpect(status().isOk()),
+                "$.inviteCode");
+        pedir(rival2, post("/api/split-invites/" + codigo2 + "/join")).andExpect(status().isOk());
+        String mpDueno2 = leer(pagarEnCheckout(dueno2,
+                link(dueno2, "/api/bookings/" + confirmada + "/players/" + usuario(dueno2) + "/checkout"), "approved"),
+                "$.paymentId");
+        String mpRival2 = leer(pagarEnCheckout(rival2,
+                link(rival2, "/api/bookings/" + confirmada + "/players/" + usuario(rival2) + "/checkout"), "approved"),
+                "$.paymentId");
+        assertThat(estadoReserva(confirmada)).isEqualTo("CONFIRMED");
+        pedir(dueno2, post("/api/bookings/" + confirmada + "/cancel")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lateCancellation", is(false)));
+        reintegros.enviarPendientes();
+        assertThat(estadoPago(mpRival2)).isEqualTo("REFUNDED");
+        assertThat(motivo(mpRival2)).isEqualTo("CANCELO_QUIEN_RESERVO");
+        assertThat(parte(confirmada, 2)).isEqualTo("REFUNDED");
+        // La seña de quien canceló no se devuelve.
+        assertThat(estadoPago(mpDueno2)).isEqualTo("APPROVED");
+        assertThat(parte(confirmada, 1)).isEqualTo("PAID");
+    }
+
+    @Test
+    @DisplayName("Un pago por un monto que ya no es el de la parte no se aplica: se reintegra")
+    void pagoPorMontoQueNoEsElDeLaParte() throws Exception {
+        String uid = nuevoUid();
+        String reserva = reservar(uid, 12);
+        UUID total = UUID.fromString(link(uid, "/api/bookings/" + reserva + "/checkout"));
+        // Como si la reserva se hubiera dividido mientras el link seguía abierto.
+        jdbc.sql("UPDATE payment_shares SET amount = 7500.03 WHERE booking_id = :b")
+                .param("b", UUID.fromString(reserva)).update();
+        String mpId = prueba().cobrar(total, "approved", null);
+        avisoFirmado(mpId).andExpect(status().isOk());
+        assertThat(estadoReserva(reserva)).isEqualTo("HOLD");
+        assertThat(parte(reserva, 1)).isEqualTo("PENDING");
+        assertThat(estadoPago(mpId)).isEqualTo("REFUND_PENDING");
+        assertThat(motivo(mpId)).isEqualTo("LINK_VIEJO");
+    }
+
     // ---------- firma ----------
 
     @Test

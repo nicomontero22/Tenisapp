@@ -239,7 +239,7 @@ class ReservasYListaDeEsperaTest extends PruebaIntegracion {
     }
 
     @Test
-    @DisplayName("Solo el dueño o el admin del club ve o cancela una reserva")
+    @DisplayName("Solo el dueño o el admin del club (con rol CLUB_ADMIN) ve o cancela una reserva")
     void soloDuenoOAdmin() throws Exception {
         String dueno = nuevoUid();
         String otro = nuevoUid();
@@ -253,6 +253,12 @@ class ReservasYListaDeEsperaTest extends PruebaIntegracion {
         UUID adminId = crearUsuario(admin);
         jdbc.sql("INSERT INTO club_admins (club_id, user_id) VALUES (:c, :u)").param("c", club).param("u", adminId)
                 .update();
+        // Anotado en club_admins pero sin el rol CLUB_ADMIN (se lo sacaron): no ve ni cancela.
+        pedir(admin, get("/api/bookings/" + reserva)).andExpect(status().isNotFound());
+        pedir(admin, post("/api/bookings/" + reserva + "/cancel")).andExpect(status().isNotFound());
+        assertThat(estadoReserva(reserva)).isEqualTo("HOLD");
+
+        jdbc.sql("UPDATE users SET role = 'CLUB_ADMIN' WHERE id = :u").param("u", adminId).update();
         pedir(admin, get("/api/bookings/" + reserva)).andExpect(status().isOk());
         pedir(admin, post("/api/bookings/" + reserva + "/cancel")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status", is("CANCELLED")));

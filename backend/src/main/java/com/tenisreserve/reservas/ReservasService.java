@@ -13,6 +13,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -154,8 +155,10 @@ public class ReservasService {
     /**
      * Cancela según la política del club: un HOLD se suelta siempre; una confirmada se puede cancelar
      * hasta que empieza, y si es dentro del plazo sin penalidad cuenta como cancelación tardía (baja el
-     * puntaje del jugador; si cancela el admin del club, no). Lo pagado se reintegra si se cancela a
-     * tiempo o si cancela el club; una seña no se reintegra cuando cancela el jugador. El turno liberado va a la lista de espera.
+     * puntaje del jugador; si cancela el admin del club, no). Lo pagado se reintegra si es un HOLD, si se
+     * cancela a tiempo o si cancela el club; cuando quien reservó cancela tarde o con seña, no se le
+     * devuelve lo suyo, pero lo que pagó otro jugador se reintegra siempre. El turno liberado va a la
+     * lista de espera.
      */
     @Transactional
     public Reserva cancelar(String uid, UUID id) {
@@ -170,11 +173,7 @@ public class ReservasService {
             throw new ErrorDeReserva(HttpStatus.CONFLICT, "YA_EMPEZO", "El turno ya empezó: no se puede cancelar.");
         }
         boolean tarde = "CONFIRMED".equals(estado) && !ahora.isBefore(f.cancelacionGratisHasta());
-        jdbc.sql("""
-                UPDATE bookings SET status = 'CANCELLED', cancelled_at = :ahora, late_cancellation = :tarde,
-                       updated_at = now()
-                WHERE id = :id
-                """).param("ahora", utc(ahora)).param("tarde", tarde).param("id", id).update();
+        marcarCancelada(id, ahora, tarde);
         boolean cancelaElDueno = f.ownerUid().equals(uid);
         if (tarde && cancelaElDueno) {
             puntaje.registrar(f.userId(), id, Hecho.LATE_CANCELLATION);
@@ -183,19 +182,58 @@ public class ReservasService {
                 .query(UUID.class).single();
         // Fase 5: avisa a los demás jugadores (y a todos si canceló el club).
         avisos.cancelada(id, quien, !cancelaElDueno, ahora);
-        // Fase 4: dentro del plazo (o si cancela el club) se devuelve lo pagado; tarde, no. Una seña
-        // no se devuelve nunca cuando cancela el jugador (así lo decidió Nico, 11/12).
+        // Fase 4: si cancela el club o se suelta un HOLD, se devuelve todo. Si cancela quien reservó una
+        // confirmada, tarde o con seña, lo suyo no se devuelve (la seña nunca, así lo decidió Nico,
+        // 11/12); lo que pagó otro jugador, sí.
         boolean esSena = jdbc.sql("SELECT deposit FROM bookings WHERE id = :id").param("id", id)
                 .query(Boolean.class).single();
-        if (!cancelaElDueno || (!tarde && !esSena)) {
-            String motivo = !cancelaElDueno ? Reintegros.CANCELADA_POR_EL_CLUB
-                    : "HOLD".equals(estado) ? Reintegros.CANCELACION_DEL_HOLD : Reintegros.CANCELACION_EN_PLAZO;
-            reintegros.alLiberarse(id, quien, motivo);
+        if (!cancelaElDueno) {
+            reintegros.alLiberarse(id, quien, Reintegros.CANCELADA_POR_EL_CLUB);
+        } else if ("HOLD".equals(estado)) {
+            reintegros.alLiberarse(id, quien, Reintegros.CANCELACION_DEL_HOLD);
+        } else if (tarde || esSena) {
+            reintegros.alLiberarse(id, quien, Reintegros.CANCELO_QUIEN_RESERVO, f.userId());
+        } else {
+            reintegros.alLiberarse(id, quien, Reintegros.CANCELACION_EN_PLAZO);
         }
-        lista.alSoltarseOferta(id, "LEFT");
-        lista.ofrecerTurnoLiberado(f.courtId(), f.startAt(), f.endAt(), f.price());
-        reflejar(id);
+        soltarTurno(f, "LEFT");
         return consulta.vista(consulta.porId(id).orElseThrow());
+    }
+
+    /**
+     * Mercado Pago revirtió un pago aprobado de esta reserva (reintegro desde su panel o
+     * contracargo): si todavía no empezó, se cancela como cualquier otra (sin penalidad), a los demás
+     * jugadores se les devuelve lo suyo y el turno vuelve a la lista de espera. Devuelve si la canceló.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean cancelarPorPagoRevertido(UUID id) {
+        Instant ahora = reloj.instant();
+        String estado = jdbc.sql("SELECT status FROM bookings WHERE id = :id FOR UPDATE").param("id", id)
+                .query(String.class).single();
+        Fila f = consulta.porId(id).orElseThrow();
+        if ((!"HOLD".equals(estado) && !"CONFIRMED".equals(estado)) || !ahora.isBefore(f.startAt())) {
+            return false;
+        }
+        marcarCancelada(id, ahora, false);
+        avisos.cancelada(id, null, false, ahora);
+        reintegros.alLiberarse(id, null, Reintegros.FALTO_EL_OTRO_PAGO);
+        soltarTurno(f, "LEFT");
+        return true;
+    }
+
+    private void marcarCancelada(UUID id, Instant ahora, boolean tarde) {
+        jdbc.sql("""
+                UPDATE bookings SET status = 'CANCELLED', cancelled_at = :ahora, late_cancellation = :tarde,
+                       updated_at = now()
+                WHERE id = :id
+                """).param("ahora", utc(ahora)).param("tarde", tarde).param("id", id).update();
+    }
+
+    /** El turno de una reserva que se soltó vuelve a ofrecerse a la lista de espera. */
+    private void soltarTurno(Fila f, String estadoDeLaOferta) {
+        lista.alSoltarseOferta(f.id(), estadoDeLaOferta);
+        lista.ofrecerTurnoLiberado(f.courtId(), f.startAt(), f.endAt(), f.price());
+        reflejar(f.id());
     }
 
     private void reflejar(UUID id) {

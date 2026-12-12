@@ -29,7 +29,7 @@ class AppCheckYCorsTest {
         if (!"valido".equals(token)) throw new BadJwtException("token de App Check inválido");
         return Jwt.withTokenValue(token).header("alg", "RS256").subject("app").build();
     };
-    private final AppCheckFilter filtro = new AppCheckFilter(decoder, List.of("/api/webhooks/**"));
+    private final AppCheckFilter filtro = new AppCheckFilter(decoder, List.of("/api/webhooks/mercadopago"));
 
     private int pasar(String metodo, String ruta, String token, AtomicBoolean llego) throws Exception {
         MockHttpServletRequest pedido = new MockHttpServletRequest(metodo, ruta);
@@ -77,6 +77,10 @@ class AppCheckYCorsTest {
             pasar(caso[0], caso[1], null, llego);
             assertThat(llego).as(caso[0] + " " + caso[1]).isTrue();
         }
+        // La ruta libre es exacta: otra bajo /api/webhooks sí lo pide.
+        AtomicBoolean llego = new AtomicBoolean();
+        assertThat(pasar("POST", "/api/webhooks/otro", null, llego)).isEqualTo(401);
+        assertThat(llego).isFalse();
     }
 
     @Test
@@ -99,12 +103,17 @@ class AppCheckYCorsTest {
     }
 
     @Test
-    @DisplayName("CORS acepta solo orígenes exactos y frena comodines o vacíos")
+    @DisplayName("CORS acepta solo orígenes exactos y frena comodines, vacíos o http:// que no sea localhost")
     void corsCerrado() {
-        assertThat(SecurityConfig.origenesPermitidos(List.of("https://tenisreserve.app", " http://localhost:3000 ")))
-                .containsExactly("https://tenisreserve.app", "http://localhost:3000");
+        assertThat(SecurityConfig.origenesPermitidos(List.of("https://tenisreserve.app", " http://localhost:3000 ",
+                "http://127.0.0.1:3000", "http://localhost")))
+                .containsExactly("https://tenisreserve.app", "http://localhost:3000", "http://127.0.0.1:3000",
+                        "http://localhost");
+        // http:// solo para localhost: cualquier otro origen sin cifrar frena el arranque.
         for (List<String> malo : List.of(List.of("*"), List.of("https://*.web.app"), List.of(""), List.<String>of(),
-                List.of("tenisreserve.app"), List.of("https://tenisreserve.app/"))) {
+                List.of("tenisreserve.app"), List.of("https://tenisreserve.app/"), List.of("http://tenisreserve.app"),
+                List.of("https://tenisreserve.app", "http://192.168.0.10:3000"), List.of("http://localhost.evil.com"),
+                List.of("http://127.0.0.1.nip.io:3000"))) {
             assertThatThrownBy(() -> SecurityConfig.origenesPermitidos(malo)).as(malo.toString())
                     .isInstanceOf(IllegalStateException.class);
         }
