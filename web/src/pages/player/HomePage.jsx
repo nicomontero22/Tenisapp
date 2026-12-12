@@ -374,9 +374,9 @@ const HomePage = () => {
                         <div className="footer-section">
                             <h4>Seguinos</h4>
                             <div className="social-links">
-                                <a href="#" aria-label="Facebook">FB</a>
-                                <a href="#" aria-label="Instagram">IG</a>
-                                <a href="#" aria-label="Twitter">TW</a>
+                                <span role="img" aria-label="Facebook">FB</span>
+                                <span role="img" aria-label="Instagram">IG</span>
+                                <span role="img" aria-label="Twitter">TW</span>
                             </div>
                         </div>
                     </div>

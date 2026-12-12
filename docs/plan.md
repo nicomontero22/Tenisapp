@@ -132,15 +132,15 @@ Hecho cuando: al pagar llega el push, el aviso queda en la bandeja y el aviso de
 
 ### Fase 6. Panel del club
 
-- [ ] Agenda del día por cancha
-- [ ] Bloquear horarios y editar precios
-- [ ] Reserva manual para quien llama por teléfono
-- [ ] Listado de cobros del período
+- [x] Agenda del día por cancha
+- [x] Bloquear horarios y editar precios
+- [x] Reserva manual para quien llama por teléfono
+- [x] Listado de cobros del período
 
-Backend de la Fase 6 listo (agenda, bloqueos, precios, reserva manual, cobros, auditoría, check-in); faltan las pantallas del panel.
+Fase 6 lista: backend (agenda, bloqueos, precios, reserva manual, cobros, auditoría, check-in) y pantallas del panel y del pase. Queda la pantalla para activar la verificación en dos pasos, que se arma sobre el login con Google.
 
-- [x] QR de ingreso por jugador y reserva, de un solo uso, válido desde 30 minutos antes hasta 15 minutos después del inicio (backend; falta mostrarlo en la app)
-- [ ] Escáner en el panel del encargado que marca la llegada; sin conexión, ingreso manual con un código corto
+- [x] QR de ingreso por jugador y reserva, de un solo uso, válido desde 30 minutos antes hasta 15 minutos después del inicio (se ve en el detalle de la reserva, con el código corto)
+- [x] Escáner en el panel del encargado que marca la llegada; sin conexión, ingreso manual con un código corto (lee con la cámara donde el navegador trae lector de QR, como Chrome en Android; en el resto se tipea el código)
 - [x] Al cerrar el turno, quien no hizo check-in queda ausente y baja su puntaje de asistencia (solo en clubes que prenden el check-in, y para turnos posteriores)
 
 Hecho cuando: el encargado del club maneja un día completo sin tocar la base de datos, y un QR repetido o vencido se rechaza.

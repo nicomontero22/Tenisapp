@@ -12,7 +12,7 @@ const TournamentsScreen = () => {
     const [processing, setProcessing] = useState(false);
     const [inscribed, setInscribed] = useState([3, 5]); // IDs of inscribed tournaments
 
-    const tournaments = [
+    const tournaments = useMemo(() => [
         {
             id: 1, name: 'Torneo Apertura River 2026', club: 'Club Atlético River Plate',
             clubImage: 'https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?w=200',
@@ -102,7 +102,7 @@ const TournamentsScreen = () => {
                 { position: 3, name: 'Nicolás Aguirre', points: 150 },
             ],
         },
-    ];
+    ], []);
 
     const formatCurrency = (n) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 0 }).format(n);
     const formatDate = (d) => new Date(d + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
@@ -123,7 +123,7 @@ const TournamentsScreen = () => {
             if (filters.status !== 'all' && t.status !== filters.status) return false;
             return true;
         });
-    }, [filters]);
+    }, [tournaments, filters]);
 
     const myTournaments = tournaments.filter(t => inscribed.includes(t.id));
 
